@@ -1,58 +1,19 @@
-"""monitor.py and delivery.py: a run's steps with fake collectors, a fake sheet and a fake Slack."""
+"""monitor.py: a run's steps with fake collectors, a fake sheet and a fake Slack."""
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import timedelta
+
+import pytest
 
 from buzzpulse import monitor
-from buzzpulse.delivery import SKIPPED, send_slack
-from buzzpulse.errors import FetchError
-from buzzpulse.monitor import collect, collectors_for, excluded, x_record
-from buzzpulse.rows import FIRST_ROW, SENT, pad, to_row
+from buzzpulse.collectors import x as xcol
+from buzzpulse.errors import FetchError, SheetsError
+from buzzpulse.monitor import collect, collectors_for, excluded, poll_x, run_once, run_topic, x_record
+from buzzpulse.rows import header, to_row
 from buzzpulse.state import State
 from buzzpulse.topics import load_topics
-from conftest import mention
-
-
-class FakeSheet:
-    """Records what the monitor writes; `rows` is what the State tab reads back (None: the tab did not exist)."""
-
-    def __init__(self, rows: list[list] | None = None) -> None:
-        self.rows = rows
-        self.written: list = []
-
-    def ensure_tab(self, title: str) -> bool:
-        return self.rows is None
-
-    def ensure_rows(self, title: str, needed: int) -> None:
-        pass
-
-    def read(self, rng: str) -> list[list]:
-        return self.rows or []
-
-    def write(self, rng: str, values: list[list], formulas: bool = False) -> None:
-        self.written.append((rng, values))
-
-    def write_many(self, data: list, formulas: bool = False) -> None:
-        self.written.append(data)
-
-
-class FakeSlack:
-    format = "mrkdwn"
-
-    def __init__(self) -> None:
-        self.posts: list[tuple[str, bool]] = []
-
-    def post(self, text: str, unfurl: bool) -> None:
-        self.posts.append((text, unfurl))
-
-
-def topic(monkeypatch, **env: str):
-    monkeypatch.setenv("TERMS", "acme")
-    for key, value in env.items():
-        monkeypatch.setenv(key, value)
-    (t,) = load_topics()
-    return t
+from tests.fakes import FakeSheet
 
 
 def test_x_record_maps_the_fields():
@@ -62,79 +23,183 @@ def test_x_record_maps_the_fields():
     assert rec["extra"] == {"found_at": "f"}
 
 
-def test_excluded_checks_the_text_and_the_embed(monkeypatch):
-    t = topic(monkeypatch, EXCLUDE=r"acme\s+corp")
+def test_excluded_matches_the_text(make_topic):
+    t = make_topic(EXCLUDE=r"acme\s+corp")
     assert excluded(t, {"text": "Acme Corp news"})
-    assert excluded(t, {"text": "look", "extra": {"embed_text": "acme corp card"}})
     assert not excluded(t, {"text": "acme io"})
-    monkeypatch.delenv("EXCLUDE")
-    assert not excluded(topic(monkeypatch), {"text": "Acme Corp"})
 
 
-def test_collectors_for_adds_discourse_only_with_forums(monkeypatch):
-    t = topic(monkeypatch)
-    assert set(collectors_for(t)) == {"bluesky", "hackernews", "googlenews", "bingnews", "mastodon"}
+def test_excluded_matches_the_embed_too(make_topic):
+    t = make_topic(EXCLUDE=r"acme\s+corp")
+    assert excluded(t, {"text": "look", "extra": {"embed_text": "acme corp card"}})
+
+
+def test_excluded_is_never_true_without_a_pattern(topic):
+    assert not excluded(topic, {"text": "Acme Corp"})
+
+
+def test_collectors_for_binds_the_keyless_sources(topic):
+    assert set(collectors_for(topic)) == {"bluesky", "hackernews", "googlenews", "bingnews", "mastodon"}
+
+
+def test_collectors_for_adds_discourse_with_forums(monkeypatch, topic):
     monkeypatch.setenv("DISCOURSE_FORUMS", "meta.discourse.org")
-    assert "discourse" in collectors_for(t)
+    assert "discourse" in collectors_for(topic)
 
 
-def test_collect_keeps_going_when_a_collector_fails(monkeypatch, capsys):
-    t = topic(monkeypatch)
-
-    def down(since: datetime) -> list[dict]:
+def test_collect_keeps_going_when_a_collector_fails(monkeypatch, topic, frozen_now, capsys):
+    def down(since):
         raise FetchError("down")
 
-    def up(since: datetime) -> list[dict]:
-        return [{"text": "acme", "extra": {}}]
-
-    monkeypatch.setattr(monitor, "collectors_for", lambda _topic: {"a": down, "b": up})
-    mentions, errors = collect(t, datetime.now(UTC), None)
-    assert mentions == [{"text": "acme", "extra": {}}] and errors == ["a: down"]
+    monkeypatch.setattr(monitor, "collectors_for", lambda _topic: {"a": down, "b": lambda since: [{"text": "acme", "extra": {}}]})
+    mentions, errors = collect(topic, frozen_now, None)
+    assert mentions == [{"text": "acme", "extra": {}}]
+    assert errors == ["a: down"]
     assert "a           error: down" in capsys.readouterr().err
 
 
-def test_send_slack_sends_the_pending_rows_and_records_them(monkeypatch):
-    t = topic(monkeypatch)
-    rows = [to_row(mention(url="u1")), to_row(mention(url="u2"))]
-    rows[1][SENT] = "2026-12-01 00:00:00"  # already sent
-    rows.append(pad(["", "", "manual (linkedin)", "", "", "", "", "", "", "", "", "t", "https://x", "", ""]))  # no key
-    sheet, slack = FakeSheet(), FakeSlack()
-    assert send_slack(sheet, t, slack, rows, dry_run=False, since=None, label=None) == 1
-    assert len(slack.posts) == 1 and "u1" in slack.posts[0][0]
-    (data,) = sheet.written
-    assert [rng for rng, _ in data] == [f"'Mentions'!O{FIRST_ROW}"]
+def test_collect_drops_the_excluded_mentions(monkeypatch, make_topic, frozen_now):
+    t = make_topic(EXCLUDE="corp")
+    monkeypatch.setattr(monitor, "collectors_for", lambda _topic: {"a": lambda since: [{"text": "acme corp", "extra": {}}, {"text": "acme", "extra": {}}]})
+    assert collect(t, frozen_now, None) == ([{"text": "acme", "extra": {}}], [])
 
 
-def test_send_slack_marks_old_rows_skipped(monkeypatch):
-    t = topic(monkeypatch)
-    rows = [to_row(mention(url="u1", posted_at="2026-12-01T00:00:00Z"))]
-    sheet, slack = FakeSheet(), FakeSlack()
-    assert send_slack(sheet, t, slack, rows, False, datetime(2026, 12, 22, tzinfo=UTC), None) == 0
-    assert slack.posts == [] and sheet.written == [[("'Mentions'!O3", [[SKIPPED]])]]
+def test_collect_polls_x_only_with_a_state(monkeypatch, topic, sheet, frozen_now):
+    monkeypatch.setattr(monitor, "collectors_for", lambda _topic: {})
+    monkeypatch.setattr(monitor, "poll_x", lambda _topic, _state: [{"text": "from x", "extra": {}}])
+    assert collect(topic, frozen_now, None) == ([], [])
+    assert collect(topic, frozen_now, State(sheet)) == ([{"text": "from x", "extra": {}}], [])
 
 
-def test_send_slack_dry_run_prints_and_writes_nothing(monkeypatch, capsys):
-    t = topic(monkeypatch)
-    assert send_slack(None, t, None, [to_row(mention(url="u1"))], True, None, None) == 1
-    assert "slack message:" in capsys.readouterr().out
+@pytest.fixture
+def scan(monkeypatch):
+    """The X scan replaced: records its arguments, returns what the test put in `scan.result`."""
+    calls = []
+
+    def fake(query, since_id, start_time):
+        calls.append((query, since_id, start_time))
+        return fake.result
+
+    fake.result = ([], None)
+    fake.calls = calls
+    monkeypatch.setattr(monitor.xcol, "scan", fake)
+    return fake
 
 
-def test_send_slack_opens_every_message_with_the_label(monkeypatch):
-    t = topic(monkeypatch)
-    sheet, slack = FakeSheet(), FakeSlack()
-    assert send_slack(sheet, t, slack, [to_row(mention(url="u1"))], False, None, "acme") == 1
-    assert slack.posts[0][0].startswith("*acme* · ")
-
-
-def test_state_reads_values_and_writes_only_on_change():
-    sheet = FakeSheet([["x_since_id/a", 123.0, "t"], ["", "", ""]])
+def test_poll_x_continues_from_the_cursor_and_moves_it(topic, scan, frozen_now):
+    sheet = FakeSheet(tabs=("State",), rows=[["x_since_id/mentions", "100", "t"]])
     state = State(sheet)
-    assert state.get("x_since_id/a") == "123" and state.get("missing") is None
-    state.set("x_since_id/a", "123")
-    state.flush()
-    assert sheet.written == []
-    state.set("x_since_id/a", "124")
-    state.flush()
-    ((rng, values),) = sheet.written
-    assert rng == "'State'!A1:C2"
-    assert values[0] == ["Key", "Value", "Updated at (UTC)"] and values[1][:2] == ["x_since_id/a", "124"]
+    scan.result = ([{"url": "https://x.com/ann/status/101", "handle": "ann", "posted_at": "2026-12-22T11:00:00.000Z"}], "101")
+    posts = poll_x(topic, state)
+    assert scan.calls == [(topic.x, "100", None)]
+    assert [p["url"] for p in posts] == ["https://x.com/ann/status/101"]
+    assert state.get("x_since_id/mentions") == "101"
+    assert state.get("x_scanned_at/mentions") == "2026-12-22T12:00:00+00:00"
+
+
+@pytest.mark.parametrize(
+    ("x_start", "scanned_at", "start"),
+    [
+        pytest.param("2026-12-20T00:00:00Z", None, "2026-12-20T00:00:00Z", id="the-topic-start-time"),
+        pytest.param(None, "2026-12-22T11:50:00+00:00", "2026-12-22T11:50:00+00:00", id="else-the-last-scan"),
+        pytest.param("not a date", None, None, id="junk-means-the-default"),
+        pytest.param(None, None, None, id="else-ten-minutes-ago-by-the-scan"),
+    ],
+)
+def test_poll_x_without_a_cursor_starts_where_the_configuration_says(make_topic, scan, frozen_now, x_start, scanned_at, start):
+    t = make_topic(**({"X_START_TIME": x_start} if x_start else {}))
+    sheet = FakeSheet(tabs=("State",), rows=[["x_scanned_at/mentions", scanned_at, "t"]] if scanned_at else [])
+    poll_x(t, State(sheet))
+    assert scan.calls == [(t.x, None, start)]
+
+
+def test_poll_x_never_starts_further_back_than_the_search_reaches(make_topic, scan, frozen_now, sheet):
+    t = make_topic(X_START_TIME="2026-11-01T00:00:00Z")
+    poll_x(t, State(sheet))
+    assert scan.calls == [(t.x, None, xcol.utc_iso(frozen_now - xcol.RECENT))]
+
+
+def test_run_topic_collects_merges_writes_and_sends(monkeypatch, topic, slack, mention, frozen_now):
+    sheet = FakeSheet(tabs=("Mentions",), rows=[header(), to_row(mention(url="u1", likes=1))])
+    monkeypatch.setattr(monitor, "collect", lambda _topic, since, state: ([mention(url="u1", likes=5), mention(url="u2")], ["x: down"]))
+    log = run_topic(topic, sheet, slack, None, since=frozen_now - timedelta(days=7), dry_run=False, slack_since=None, label=None)
+    assert log == {"found": 2, "new": 1, "refreshed": 1, "rows": 2, "sent": 2, "per_source": "bluesky 2", "errors": ["x: down"], "seconds": 0.0}
+    ranges = [rng for rng, _ in sheet.written]
+    assert ranges[:3] == ["'Mentions'!A1", "'Mentions'!F3:L3", "'Mentions'!A4:O4"]
+    assert sorted(ranges[3:]) == ["'Mentions'!O3", "'Mentions'!O4"]
+    assert len(slack.posts) == 2
+
+
+def test_run_topic_dry_run_writes_nothing_and_shows_the_run(monkeypatch, topic, mention, frozen_now, capsys):
+    monkeypatch.setattr(monitor, "collect", lambda _topic, since, state: ([mention(url="u1")], []))
+    log = run_topic(topic, None, None, None, since=frozen_now, dry_run=True, slack_since=None, label=None)
+    assert (log["new"], log["sent"]) == (1, 1)
+    out = capsys.readouterr().out
+    assert "Last run: 2026-12-22 12:00 UTC · 1 mentions (1 new this run)" in out
+    assert "slack message:" in out
+
+
+def test_run_topic_keeps_a_failure_in_the_log(monkeypatch, topic, frozen_now, capsys):
+    def boom(_topic, since, state):
+        raise RuntimeError("the tab is gone")
+
+    monkeypatch.setattr(monitor, "collect", boom)
+    log = run_topic(topic, None, None, None, since=frozen_now, dry_run=True, slack_since=None, label=None)
+    assert log["errors"] == ["RuntimeError: the tab is gone"]
+    assert "RuntimeError: the tab is gone" in capsys.readouterr().err
+
+
+def test_run_topic_flushes_the_state_once_the_tab_is_written(monkeypatch, topic, sheet, frozen_now):
+    state = State(sheet)
+    state.set("x_since_id/mentions", "7")
+    monkeypatch.setattr(monitor, "collect", lambda _topic, since, _state: ([], []))
+    run_topic(topic, sheet, None, state, since=frozen_now, dry_run=False, slack_since=None, label=None)
+    assert ("'State'!A1:C2", [["Key", "Value", "Updated at (UTC)"], ["x_since_id/mentions", "7", "2026-12-22 12:00:00"]]) in sheet.written
+
+
+@pytest.fixture
+def steps(monkeypatch):
+    """The three steps of run_once replaced by recorders: run_topic, log_run and write_notes."""
+    ran, logged, noted = [], [], []
+    monkeypatch.setattr(monitor, "run_topic", lambda topic, sheet, slack, state, since, dry_run, slack_since, label:
+                        ran.append((topic.name, slack, state is not None, since, label)) or {"seconds": 0})
+    monkeypatch.setattr(monitor, "log_run", lambda sheet, topic, log: logged.append(topic.name))
+    monkeypatch.setattr(monitor, "write_notes", lambda sheet, topics: noted.append([t.name for t in topics]))
+    return ran, logged, noted
+
+
+def test_run_once_runs_every_topic_with_its_sender_then_logs_and_writes_the_notes(monkeypatch, sheet, steps, frozen_now):
+    monkeypatch.setenv("TOPICS", "a,b")
+    monkeypatch.setenv("TOPIC_A_TERMS", "x")
+    monkeypatch.setenv("TOPIC_B_TERMS", "y")
+    run_once(load_topics(), sheet, {"b": "sender b"}, days=7, with_x=True, dry_run=False, slack_since=None)
+    ran, logged, noted = steps
+    since = frozen_now - timedelta(days=7)
+    assert ran == [("a", None, True, since, "a"), ("b", "sender b", True, since, "b")]
+    assert logged == ["a", "b"]
+    assert noted == [["a", "b"]]
+
+
+def test_run_once_with_one_topic_labels_nothing(topic, sheet, steps, frozen_now):
+    run_once([topic], sheet, {}, days=7, with_x=False, dry_run=False, slack_since=None)
+    assert steps[0] == [("mentions", None, False, frozen_now - timedelta(days=7), None)]
+
+
+def test_run_once_dry_run_neither_logs_nor_writes_the_notes(topic, sheet, steps, frozen_now):
+    run_once([topic], sheet, {}, days=7, with_x=False, dry_run=True, slack_since=None)
+    ran, logged, noted = steps
+    assert len(ran) == 1
+    assert (logged, noted) == ([], [])
+
+
+def test_run_once_survives_a_failing_log_or_notes(monkeypatch, topic, sheet, frozen_now, capsys):
+    def down(*args):
+        raise SheetsError("quota")
+
+    monkeypatch.setattr(monitor, "run_topic", lambda *args: {})
+    monkeypatch.setattr(monitor, "log_run", down)
+    monkeypatch.setattr(monitor, "write_notes", down)
+    run_once([topic], sheet, {}, days=7, with_x=False, dry_run=False, slack_since=None)
+    err = capsys.readouterr().err
+    assert "log: quota" in err
+    assert "notes: quota" in err
