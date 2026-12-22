@@ -13,26 +13,27 @@ def test_single_topic_defaults(monkeypatch):
     (topic,) = load_topics()
     assert (topic.name, topic.tab) == ("mentions", "Mentions")
     assert topic.terms == ('"acme.io"', "acmeio")
-    assert topic.pattern.search("I love ACME.IO") and not topic.pattern.search("acme cloud")
-    assert topic.headline is topic.pattern and topic.exclude is None
+    assert topic.pattern.search("I love ACME.IO")
+    assert not topic.pattern.search("acme cloud")
+    assert topic.headline is topic.pattern
+    assert topic.exclude is None
     assert topic.mastodon == ("acmeio",)  # both terms reduce to the same hashtag
     assert topic.x == '("acme.io" OR acmeio) -is:retweet'
     assert topic.bluesky == topic.hackernews == topic.news == topic.discourse == topic.terms
-    assert topic.bluesky_domain is None and topic.x_start is None
+    assert topic.bluesky_domain is None
+    assert topic.x_start is None
     assert topic.slack is False
 
 
-def test_single_topic_overrides(monkeypatch):
-    monkeypatch.setenv("TERMS", "acme")
-    monkeypatch.setenv("PATTERN", r"acme\s*io")
-    monkeypatch.setenv("HEADLINE", r"\bacme\b")
-    monkeypatch.setenv("HASHTAGS", "acmeio, acme_io")
-    monkeypatch.setenv("NEWS_TERMS", "acme inc")
-    monkeypatch.setenv("SLACK_WEBHOOK_URL", "https://hooks.slack.com/services/x")
-    (topic,) = load_topics()
-    assert topic.pattern.pattern == r"acme\s*io" and topic.headline.pattern == r"\bacme\b"
-    assert topic.mastodon == ("acmeio", "acme_io") and topic.news == ("acme inc",)
-    assert topic.slack is True and topic.slack_webhook.endswith("/x")
+def test_single_topic_overrides(make_topic):
+    topic = make_topic(PATTERN=r"acme\s*io", HEADLINE=r"\bacme\b", HASHTAGS="acmeio, acme_io", NEWS_TERMS="acme inc",
+                       SLACK_WEBHOOK_URL="https://hooks.slack.com/services/x")
+    assert topic.pattern.pattern == r"acme\s*io"
+    assert topic.headline.pattern == r"\bacme\b"
+    assert topic.mastodon == ("acmeio", "acme_io")
+    assert topic.news == ("acme inc",)
+    assert topic.slack is True
+    assert topic.slack_webhook.endswith("/x")
 
 
 def test_several_topics_use_prefixes_and_shared_defaults(monkeypatch):
@@ -48,16 +49,17 @@ def test_several_topics_use_prefixes_and_shared_defaults(monkeypatch):
     assert prefix_of("globex-eu") == "TOPIC_GLOBEX_EU_"
     assert (acme.name, acme.tab, acme.slack_channel_id) == ("acme", "All mentions", "C1")
     assert (globex.name, globex.tab, globex.slack_channel_id) == ("globex-eu", "Globex-eu mentions", "C2")
-    assert acme.exclude.search("Acme  Corp") and globex.exclude is None
+    assert acme.exclude.search("Acme  Corp")
+    assert globex.exclude is None
 
 
 @pytest.mark.parametrize(
     ("env", "message"),
     [
-        ({}, "TERMS is not set"),
-        ({"TOPICS": "a,a", "TOPIC_A_TERMS": "x"}, "repeats"),
-        ({"TOPICS": "Bad Name", "TOPIC_BAD_NAME_TERMS": "x"}, "topic name"),
-        ({"TERMS": "x", "PATTERN": "("}, "bad regex"),
+        pytest.param({}, "TERMS is not set", id="no-terms"),
+        pytest.param({"TOPICS": "a,a", "TOPIC_A_TERMS": "x"}, "repeats", id="a-topic-twice"),
+        pytest.param({"TOPICS": "Bad Name", "TOPIC_BAD_NAME_TERMS": "x"}, "topic name", id="a-name-with-a-space"),
+        pytest.param({"TERMS": "x", "PATTERN": "("}, "bad regex", id="a-bad-pattern"),
     ],
 )
 def test_bad_configuration_is_a_config_error(monkeypatch, env, message):
@@ -67,12 +69,29 @@ def test_bad_configuration_is_a_config_error(monkeypatch, env, message):
         load_topics()
 
 
-def test_cli_topic_picks_by_name_or_exits(monkeypatch, tmp_path):
-    monkeypatch.chdir(tmp_path)  # no .env here
+@pytest.fixture
+def two_topics(monkeypatch, tmp_path):
+    """TOPICS=a,b, read from an empty directory (no .env)."""
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("TOPICS", "a,b")
     monkeypatch.setenv("TOPIC_A_TERMS", "x")
     monkeypatch.setenv("TOPIC_B_TERMS", "y")
+
+
+def test_cli_topic_defaults_to_the_first(two_topics):
     assert cli_topic(None).name == "a"
+
+
+def test_cli_topic_picks_by_name(two_topics):
     assert cli_topic("b").name == "b"
+
+
+def test_cli_topic_exits_on_an_unknown_name(two_topics):
     with pytest.raises(SystemExit):
         cli_topic("zzz")
+
+
+def test_cli_topic_exits_on_a_bad_configuration(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit, match="configuration: TERMS is not set"):
+        cli_topic(None)

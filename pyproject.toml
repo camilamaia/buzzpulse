@@ -17,11 +17,24 @@ buzzpulse = "buzzpulse.cli:run"
 
 [dependency-groups]
 dev = [
+    "freezegun>=1.5",
     "pytest>=8",
+    "pytest-cov>=6",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = ["--strict-markers", "--strict-config", "--tb=short"]
+
+[tool.coverage.run]
+source = ["buzzpulse"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 95 # what is left is the last raise after a retry loop and the like
+show_missing = true
+skip_covered = true
+exclude_also = ["if __name__ == .__main__.:"]
 
 [build-system]
 requires = ["uv_build>=0.12.3,<0.13.0"]
