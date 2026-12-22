@@ -1,5 +1,7 @@
 # buzzpulse
 
+[![Tests](https://github.com/camilamaia/buzzpulse/actions/workflows/tests.yml/badge.svg)](https://github.com/camilamaia/buzzpulse/actions/workflows/tests.yml)
+[![Coverage](https://codecov.io/gh/camilamaia/buzzpulse/branch/main/graph/badge.svg)](https://codecov.io/gh/camilamaia/buzzpulse)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/camilamaia/buzzpulse/badge)](https://scorecard.dev/viewer/?uri=github.com/camilamaia/buzzpulse)
 
 Monitor of mentions of a topic across social networks, forums and the press. A topic is
@@ -279,7 +281,8 @@ uv run pytest --cov     # with the coverage report; under 95% it fails, as in CI
 ```
 
 The `Tests` workflow runs the suite with coverage on every push to main and every pull
-request, on Python 3.12, 3.13 and 3.14.
+request, on Python 3.12, 3.13 and 3.14, and sends the report to Codecov, where the
+coverage badge above comes from.
 
 In Slack, accounts with 1000 followers or more get a standalone message (so they can
 have a thread); the rest goes grouped into one message per run. Everything is sent,
