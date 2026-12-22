@@ -266,12 +266,19 @@ uv run -m buzzpulse.collectors.x count      # how many posts the query has per d
 uv run -m buzzpulse.collectors.x --topic globex count   # same, with the other topic's query
 ```
 
-The tests cover the layers that need no network (the configuration, the rows, the merge,
-the messages, the feeds); the dependency group `dev` holds pytest:
+The tests cover the layers that need no network: the configuration, the clock, the rows,
+the merge, the tab, the delivery, the log and state tabs, the messages, the feeds, the
+retry of the HTTP layer and the two command lines. The spreadsheet and Slack are fakes
+(`tests/fakes.py`) that record what the monitor did, and the clock is frozen where a time
+is written. The dependency group `dev` holds pytest, pytest-cov and freezegun:
 
 ```sh
-uv run pytest
+uv run pytest           # the suite
+uv run pytest --cov     # with the coverage report; under 70% it fails, as in CI
 ```
+
+The `Tests` workflow runs the suite with coverage on every push to main and every pull
+request, on Python 3.12, 3.13 and 3.14.
 
 In Slack, accounts with 1000 followers or more get a standalone message (so they can
 have a thread); the rest goes grouped into one message per run. Everything is sent,
@@ -396,7 +403,7 @@ engagement = likes + 2 * replies + 3 * reposts + views / 100
 ## Layout
 
 ```
-pyproject.toml          the package: metadata, dependencies, the buzzpulse command, pytest
+pyproject.toml          the package: metadata, dependencies, the buzzpulse command, pytest and coverage
 uv.lock                 the pinned dependencies uv installs
 src/buzzpulse/          the package, one concept per module
   cli.py                the command: arguments, configuration, the loop (python -m buzzpulse too)
@@ -415,10 +422,11 @@ src/buzzpulse/          the package, one concept per module
   collectors/           one module per source, each runs on its own and exposes fetch(since, ...);
                         http.py, rss.py, text.py and cli.py are what they share
   sinks/                slack.py sends; slack_messages.py writes the messages
-tests/                  pytest, for the layers that need no network: uv run pytest
-.github/workflows/      the scheduled run on GitHub Actions and the Scorecard analysis
+tests/                  pytest, for the layers that need no network: uv run pytest;
+                        fakes.py the spreadsheet and Slack in memory, conftest.py the fixtures
+.github/workflows/      the scheduled run on GitHub Actions, the tests and the Scorecard analysis
 .claude/skills/         review skills: openssf-security, python-peps, python-project-structure,
-                        python-design-patterns and conventional-commit
+                        python-design-patterns, python-testing-patterns and conventional-commit
 
 The modules depend in one direction: the command on the run, the run on the tab, the
 delivery and the notes, those on the rows, the clock, the sheets, the collectors and the

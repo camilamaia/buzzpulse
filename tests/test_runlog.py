@@ -1,0 +1,31 @@
+"""runlog.py: one row per topic per run in the Log tab, the newest LOG_ROWS kept."""
+
+from __future__ import annotations
+
+from buzzpulse.clock import with_tz
+from buzzpulse.runlog import LOG_HEADER, LOG_ROWS, log_run
+from tests.fakes import FakeSheet
+
+LOG = {"seconds": 1.5, "found": 3, "new": 1, "refreshed": 0, "rows": 10, "sent": 1, "per_source": "bluesky 3", "errors": ["a: down", "b: slow"]}
+ROW = ["2026-12-22 12:00:00", "mentions", 1.5, 3, 1, 0, 10, 1, "bluesky 3", "a: down; b: slow"]
+
+
+def test_log_run_starts_the_tab_with_the_header(topic, sheet, frozen_now):
+    log_run(sheet, topic, LOG)
+    assert "Log" in sheet.tabs()
+    assert sheet.calls == [("ensure_rows", "Log", 2)]
+    assert sheet.written == [("'Log'!A1:J1", [with_tz(LOG_HEADER)]), ("'Log'!A2:J2", [ROW])]
+
+
+def test_log_run_appends_after_the_last_row(topic, frozen_now):
+    sheet = FakeSheet(tabs=("Log",), rows=[["Run at"], ["r1"], ["r2"], ["r3"], ["r4"]])
+    log_run(sheet, topic, LOG)
+    assert sheet.calls == [("ensure_rows", "Log", 6)]
+    assert sheet.written == [("'Log'!A6:J6", [ROW])]
+
+
+def test_log_run_drops_the_oldest_rows_past_the_limit(topic, frozen_now):
+    sheet = FakeSheet(tabs=("Log",), rows=[["Run at"]] + [["r"]] * (LOG_ROWS + 2))
+    log_run(sheet, topic, LOG)
+    assert sheet.calls == [("delete_rows", "Log", 1, 4), ("ensure_rows", "Log", LOG_ROWS + 1)]
+    assert sheet.written == [(f"'Log'!A{LOG_ROWS + 1}:J{LOG_ROWS + 1}", [ROW])]

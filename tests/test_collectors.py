@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import base64
 import re
 
 import pytest
@@ -18,11 +17,16 @@ RSS_DOC = b"""<?xml version="1.0"?><rss><channel><item>
 </item></channel></rss>"""
 
 
-def test_parse_xml_refuses_doctype_and_entities():
-    with pytest.raises(FetchError, match="refused"):
-        parse_xml(b'<?xml version="1.0"?><!DOCTYPE lolz [<!ENTITY lol "lol">]><rss>&lol;</rss>')
-    with pytest.raises(FetchError, match="invalid XML"):
-        parse_xml(b"<rss><channel></rss>")
+@pytest.mark.parametrize(
+    ("doc", "message"),
+    [
+        pytest.param(b'<?xml version="1.0"?><!DOCTYPE lolz [<!ENTITY lol "lol">]><rss>&lol;</rss>', "refused", id="doctype-and-entities"),
+        pytest.param(b"<rss><channel></rss>", "invalid XML", id="malformed"),
+    ],
+)
+def test_parse_xml_refuses_what_it_cannot_trust(doc, message):
+    with pytest.raises(FetchError, match=message):
+        parse_xml(doc)
 
 
 def test_googlenews_normalize_strips_the_outlet_suffix_and_reads_the_source():
@@ -33,21 +37,33 @@ def test_googlenews_normalize_strips_the_outlet_suffix_and_reads_the_source():
     assert m["extra"] == {"edition": "US:en", "guid": "g1", "topic_in_title": True}
 
 
-def test_googlenews_editions(monkeypatch):
+def test_googlenews_editions_default_to_the_us():
     assert googlenews.editions() == (("en-US", "US", "US:en"),)
+
+
+def test_googlenews_editions_read_the_variable_and_complete_a_bare_language(monkeypatch):
     monkeypatch.setenv("GOOGLE_NEWS_EDITIONS", "pt-BR/BR/BR:pt-419, de")
     assert googlenews.editions() == (("pt-BR", "BR", "BR:pt-419"), ("de", "DE", "DE:de"))
 
 
-def test_googlenews_resolve_url_decodes_old_ids_and_leaves_other_links():
-    gn_id = base64.urlsafe_b64encode(b'\x08\x13"\x19https://example.com/story\xd2\x01\x00').decode().rstrip("=")
-    assert googlenews.resolve_url(f"https://news.google.com/rss/articles/{gn_id}?oc=5") == "https://example.com/story"
+def test_googlenews_resolve_url_decodes_an_old_style_id(news_link):
+    redirect, direct = news_link
+    assert googlenews.resolve_url(redirect) == direct
+
+
+def test_googlenews_resolve_url_leaves_other_links():
     assert googlenews.resolve_url("https://example.com/x") == "https://example.com/x"
 
 
-def test_bingnews_unwraps_the_click_link():
-    assert bingnews.real_url("https://www.bing.com/news/apiclick.aspx?ref=x&url=https%3A%2F%2Fexample.com%2Fa&c=1") == "https://example.com/a"
-    assert bingnews.real_url("https://example.com/b") == "https://example.com/b"
+@pytest.mark.parametrize(
+    ("link", "real"),
+    [
+        pytest.param("https://www.bing.com/news/apiclick.aspx?ref=x&url=https%3A%2F%2Fexample.com%2Fa&c=1", "https://example.com/a", id="click-link"),
+        pytest.param("https://example.com/b", "https://example.com/b", id="direct-link"),
+    ],
+)
+def test_bingnews_real_url_unwraps_the_click_link(link, real):
+    assert bingnews.real_url(link) == real
 
 
 def test_mastodon_normalize_keeps_paragraphs_and_completes_the_handle():
@@ -62,7 +78,16 @@ def test_mastodon_normalize_keeps_paragraphs_and_completes_the_handle():
     assert (m["likes"], m["reposts"], m["comments"], m["extra"]["tags"]) == (1, 2, 3, ["acme"])
 
 
-def test_text_helpers():
+def test_one_line_joins_lines_escapes_pipes_drops_controls_and_cuts():
     assert one_line("a\nb|c\x00d", 5) == "a b\\|"
-    assert strip_html("<p>a &amp; b</p><b>c</b>") == "a & bc"
-    assert strip_html("<p>a</p><p>b</p>", sep=" ") == "a  b"
+
+
+@pytest.mark.parametrize(
+    ("html", "sep", "text"),
+    [
+        pytest.param("<p>a &amp; b</p><b>c</b>", "", "a & bc", id="tags-dropped-entities-decoded"),
+        pytest.param("<p>a</p><p>b</p>", " ", "a  b", id="the-separator-stands-for-each-tag"),
+    ],
+)
+def test_strip_html(html, sep, text):
+    assert strip_html(html, sep=sep) == text
