@@ -4,3 +4,6 @@ __pycache__/
 *.pyc
 .venv/
 dist/
+.coverage
+htmlcov/
+coverage.xml
