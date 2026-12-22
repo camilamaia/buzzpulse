@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from buzzpulse import monitor
 from buzzpulse.delivery import SKIPPED, send_slack
@@ -88,7 +88,7 @@ def test_collect_keeps_going_when_a_collector_fails(monkeypatch, capsys):
         return [{"text": "acme", "extra": {}}]
 
     monkeypatch.setattr(monitor, "collectors_for", lambda _topic: {"a": down, "b": up})
-    mentions, errors = collect(t, datetime.now(timezone.utc), None)
+    mentions, errors = collect(t, datetime.now(UTC), None)
     assert mentions == [{"text": "acme", "extra": {}}] and errors == ["a: down"]
     assert "a           error: down" in capsys.readouterr().err
 
@@ -99,7 +99,7 @@ def test_send_slack_sends_the_pending_rows_and_records_them(monkeypatch):
     rows[1][SENT] = "2026-12-01 00:00:00"  # already sent
     rows.append(pad(["", "", "manual (linkedin)", "", "", "", "", "", "", "", "", "t", "https://x", "", ""]))  # no key
     sheet, slack = FakeSheet(), FakeSlack()
-    assert send_slack(sheet, t, slack, rows, dry_run=False, since=None) == 1
+    assert send_slack(sheet, t, slack, rows, dry_run=False, since=None, label=None) == 1
     assert len(slack.posts) == 1 and "u1" in slack.posts[0][0]
     (data,) = sheet.written
     assert [rng for rng, _ in data] == [f"'Mentions'!O{FIRST_ROW}"]
@@ -109,14 +109,21 @@ def test_send_slack_marks_old_rows_skipped(monkeypatch):
     t = topic(monkeypatch)
     rows = [to_row(mention(url="u1", posted_at="2026-12-01T00:00:00Z"))]
     sheet, slack = FakeSheet(), FakeSlack()
-    assert send_slack(sheet, t, slack, rows, False, datetime(2026, 12, 22, tzinfo=timezone.utc)) == 0
+    assert send_slack(sheet, t, slack, rows, False, datetime(2026, 12, 22, tzinfo=UTC), None) == 0
     assert slack.posts == [] and sheet.written == [[("'Mentions'!O3", [[SKIPPED]])]]
 
 
 def test_send_slack_dry_run_prints_and_writes_nothing(monkeypatch, capsys):
     t = topic(monkeypatch)
-    assert send_slack(None, t, None, [to_row(mention(url="u1"))], True, None) == 1
+    assert send_slack(None, t, None, [to_row(mention(url="u1"))], True, None, None) == 1
     assert "slack message:" in capsys.readouterr().out
+
+
+def test_send_slack_opens_every_message_with_the_label(monkeypatch):
+    t = topic(monkeypatch)
+    sheet, slack = FakeSheet(), FakeSlack()
+    assert send_slack(sheet, t, slack, [to_row(mention(url="u1"))], False, None, "acme") == 1
+    assert slack.posts[0][0].startswith("*acme* · ")
 
 
 def test_state_reads_values_and_writes_only_on_change():

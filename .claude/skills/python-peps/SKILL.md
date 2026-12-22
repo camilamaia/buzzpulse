@@ -44,10 +44,10 @@ before writing the code, not after.
     triple double quotes, one-line summary in the imperative ("Return", not "Returns"),
     blank line, details. Everything in this repo is written in English: docstrings,
     comments, messages, help strings and documentation.
-11. **Type hints** on public function signatures (PEP 484). With
-    `from __future__ import annotations` (PEP 563), use `list[str]` and `X | None` in
-    annotations even on Python 3.9. At runtime on 3.9 (for example inside `isinstance`),
-    `X | Y` does not work; use `typing.Union` or a tuple of types there.
+11. **Type hints** on public function signatures (PEP 484): `list[str]`, `X | None`,
+    `collections.abc` for callables and sequences. The modules keep
+    `from __future__ import annotations` (PEP 563) so forward references need no quotes;
+    on Python 3.12 the same syntax also works at runtime.
 12. **Zen checks** (PEP 20) when choosing between designs: explicit over implicit, flat
     over nested, errors never pass silently, one obvious way, and "if the implementation
     is hard to explain, it's a bad idea".
@@ -63,12 +63,13 @@ When a formatter or linter is available, run it instead of formatting by hand:
 
 - The code is the `buzzpulse` package under `src/`, declared in `pyproject.toml`, which
   is the single source of truth for the dependencies (`uv.lock` pins them) and for the
-  Python floor, 3.10. Do not use syntax newer than 3.10 (no `ExceptionGroup` or
-  `except*`, no PEP 695 `type` statement or `class C[T]`).
+  Python floor, 3.12. Do not use syntax newer than 3.12 (no PEP 696 defaults for type
+  parameters, no `copy.replace()`).
 - Imports between modules are absolute (`from buzzpulse.topics import cli_topic`) and
   nothing edits `sys.path`. A collector runs with `uv run -m buzzpulse.collectors.<source>`
   and the monitor with `uv run buzzpulse`.
 - `truststore.inject_into_ssl()` runs at the start of `main()` in `cli.py`, not at
   import time, so the import block stays in PEP 8 order with no `# noqa: E402`.
+- UTC is `datetime.UTC` (3.11), not `timezone.utc`.
 - Every module names its public interface in `__all__`, and one module holds one
   concept (see the `python-project-structure` and `python-design-patterns` skills).

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from buzzpulse.clock import local_time, now_iso, with_tz
 
@@ -44,7 +44,7 @@ def score(m: dict) -> float:
     followers = m.get("author_followers") or 0
     engagement = (m.get("likes") or 0) + 2 * (m.get("comments") or 0) + 3 * (m.get("reposts") or 0) + (m.get("views") or 0) / 100
     posted = datetime.fromisoformat(m["posted_at"].replace("Z", "+00:00"))
-    days = max((datetime.now(timezone.utc) - posted).total_seconds() / 86400, 0)
+    days = max((datetime.now(UTC) - posted).total_seconds() / 86400, 0)
     return round(math.log10(followers + 1) * 1.5 + math.log10(engagement + 1) - days / 7, 2)
 
 

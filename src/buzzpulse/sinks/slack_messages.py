@@ -6,14 +6,15 @@ monitor) get a standalone message, so they can have a thread; the rest goes grou
 into one message per run. Google News redirect links are replaced by the article's
 direct link when the record is normalized. Two formats: mrkdwn, for the incoming
 webhook and the API, and plain text, for Workflow Builder webhooks, which show the
-text literally.
+text literally. With several topics every message starts with the topic's name
+(`label`), since topics may share a channel.
 """
 
 from __future__ import annotations
 
 import re
 import urllib.parse
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from buzzpulse.collectors.googlenews import resolve_url
 
@@ -167,18 +168,23 @@ class Formatter:
         name = f" ({self.esc(it['author'])})" if it["author"] and it["handle"] and it["author"] != it["handle"].lstrip("@") else ""
         return f"{self.link(it['url'], label)}{name}"
 
-    def single(self, it: dict, highlight: int) -> str:
-        """Standalone message for one mention."""
+    def single(self, it: dict, highlight: int, label: str | None = None) -> str:
+        """Standalone message for one mention, after the topic's `label` when given."""
         head = f"{self.bold(it['source'])} · {self.who(it)}"
+        if label:
+            head = f"{self.bold(label)} · {head}"
         m = self.metrics(it, highlight)
         if m:
             head += f" · {m}"
         quote = "" if self.plain else "> "
         return f"{head}\n{quote}{self.excerpt(it['text'], EXCERPT)}{self.bare_url(it['url'])}"
 
-    def digest(self, items: list[dict], highlight: int, when: str, part: tuple[int, int] | None = None) -> str:
-        """Grouped message with several mentions."""
-        title = f"{len(items)} new mentions"
+    def digest(self, items: list[dict], highlight: int, when: str, part: tuple[int, int] | None = None,
+               label: str | None = None) -> str:
+        """Grouped message with several mentions, titled with the topic's `label` when given."""
+        title = f"{len(items)} new mention{'s' if len(items) != 1 else ''}"
+        if label:
+            title = f"{label}: {title}"
         if part and part[1] > 1:
             title += f", part {part[0]}/{part[1]}"
         lines = [f"{self.bold(title)} ({when} UTC)"]
@@ -188,12 +194,12 @@ class Formatter:
                          + f"\n   {self.excerpt(it['text'], EXCERPT_DIGEST)}{self.bare_url(it['url'], '   ')}")
         return "\n".join(lines)
 
-    def chunk(self, items: list[dict], highlight: int, when: str) -> list[list[dict]]:
+    def chunk(self, items: list[dict], highlight: int, when: str, label: str | None = None) -> list[list[dict]]:
         """Split into digests of at most DIGEST_SIZE items and MAX_CHARS characters."""
         chunks: list[list[dict]] = []
         cur: list[dict] = []
         for it in items:
-            if cur and (len(cur) >= DIGEST_SIZE or len(self.digest(cur + [it], highlight, when)) > MAX_CHARS):
+            if cur and (len(cur) >= DIGEST_SIZE or len(self.digest(cur + [it], highlight, when, label=label)) > MAX_CHARS):
                 chunks.append(cur)
                 cur = []
             cur.append(it)
@@ -202,15 +208,18 @@ class Formatter:
         return chunks
 
 
-def build_messages(new: list[dict], highlight: int, fmt: str = "mrkdwn") -> list[tuple[str, bool, list[dict]]]:
-    """Messages (text, unfurl, mentions) to send in format `fmt`: standalone for accounts with `highlight` followers, the rest grouped."""
+def build_messages(new: list[dict], highlight: int, fmt: str = "mrkdwn", label: str | None = None) -> list[tuple[str, bool, list[dict]]]:
+    """Messages (text, unfurl, mentions) to send in format `fmt`: standalone for accounts with `highlight` followers, the rest grouped.
+
+    `label` (the topic's name) opens every message, for channels shared by topics.
+    """
     f = Formatter(fmt)
     new = sorted(new, key=lambda it: (int(it["followers"] or 0), int(it["likes"] or 0)), reverse=True)
     singles = [it for it in new if int(it["followers"] or 0) >= highlight]
     rest = [it for it in new if it not in singles]
-    messages: list[tuple[str, bool, list[dict]]] = [(f.single(it, highlight), True, [it]) for it in singles]
-    when = datetime.now(timezone.utc).strftime("%d/%m %H:%M")
-    chunks = f.chunk(rest, highlight, when)
+    messages: list[tuple[str, bool, list[dict]]] = [(f.single(it, highlight, label), True, [it]) for it in singles]
+    when = datetime.now(UTC).strftime("%d/%m %H:%M")
+    chunks = f.chunk(rest, highlight, when, label)
     for i, chunk in enumerate(chunks, 1):
-        messages.append((f.digest(chunk, highlight, when, (i, len(chunks))), False, chunk))
+        messages.append((f.digest(chunk, highlight, when, (i, len(chunks)), label), False, chunk))
     return messages

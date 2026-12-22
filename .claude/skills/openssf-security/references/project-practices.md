@@ -76,6 +76,10 @@ Start with the items that cost little and close the common doors:
   placeholders. Add a secret scanner (`gitleaks` or GitHub secret scanning).
 - Pin dependencies (`pyproject.toml` declares them, `uv.lock` pins them) and run `pip-audit`
   or Dependabot. Wait a few days before adopting a fresh release.
+- In every workflow, pin each action to a full commit hash with the version in a
+  trailing comment, and give the token the minimum permission: `permissions: {}` at
+  the workflow level and an explicit map per job (see the workflow section of
+  `SKILL.md`). Scorecard checks both (`Pinned-Dependencies`, `Token-Permissions`).
 - Add `SECURITY.md` with a reporting contact.
 - Protect `main` and require review.
 - Tests cover the parsers with hostile input (log injection, odd encodings, huge

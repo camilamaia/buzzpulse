@@ -7,7 +7,7 @@ import json
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from buzzpulse.errors import FetchError
@@ -31,8 +31,8 @@ class Table:
 def since_arg(raw: str | None) -> datetime:
     """--since as a UTC datetime; 7 days ago when not given."""
     if raw:
-        return datetime.fromisoformat(raw).replace(tzinfo=timezone.utc)
-    return datetime.now(timezone.utc) - timedelta(days=7)
+        return datetime.fromisoformat(raw).replace(tzinfo=UTC)
+    return datetime.now(UTC) - timedelta(days=7)
 
 
 def print_table(mentions: list[dict], table: Table, since: datetime) -> None:

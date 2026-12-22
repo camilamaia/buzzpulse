@@ -21,7 +21,7 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from collections.abc import Sequence
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 
 from buzzpulse.collectors import cli
@@ -67,7 +67,7 @@ def normalize(item: ET.Element, edition: str, pattern: re.Pattern) -> dict:
     # Google appends " - Outlet" to the title; drop it so author is not duplicated.
     if source_name and title.endswith(f" - {source_name}"):
         title = title[: -len(source_name) - 3]
-    published = parsedate_to_datetime(item.findtext("pubDate")).astimezone(timezone.utc)
+    published = parsedate_to_datetime(item.findtext("pubDate")).astimezone(UTC)
     return {
         "source": "googlenews",
         "url": item.findtext("link") or "",

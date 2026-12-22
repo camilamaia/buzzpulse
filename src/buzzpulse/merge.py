@@ -44,7 +44,10 @@ def merge(rows: list[list], mentions: list[dict]) -> tuple[list[dict], dict[int,
             news_titles.add(title_key(row[TEXT]))
     new: list[dict] = []
     updates: dict[int, list] = {}
+    seen: set[str] = set()  # the same post from two queries: once
     for m in mentions:
+        if m["url"] in seen:
+            continue
         hit = by_key.get(m["url"])
         if hit:
             n, row = hit
@@ -52,7 +55,7 @@ def merge(rows: list[list], mentions: list[dict]) -> tuple[list[dict], dict[int,
                 continue
             fresh = metric_cells(m)
             current = row[FOLLOWERS:TEXT + 1]
-            if any(norm(a) != norm(b) for i, (a, b) in enumerate(zip(current, fresh)) if i != SCORE - FOLLOWERS):
+            if any(norm(a) != norm(b) for i, (a, b) in enumerate(zip(current, fresh, strict=True)) if i != SCORE - FOLLOWERS):
                 updates[n] = fresh
             continue
         if m["source"] in NEWS_SOURCES:
@@ -60,7 +63,7 @@ def merge(rows: list[list], mentions: list[dict]) -> tuple[list[dict], dict[int,
             if key in news_titles:
                 continue
             news_titles.add(key)
-        by_key[m["url"]] = (0, [])  # the same post from two queries: once
+        seen.add(m["url"])
         new.append(m)
     return new, updates
 

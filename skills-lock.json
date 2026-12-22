@@ -1,0 +1,13 @@
+{
+  "skills": {
+    "conventional-commit": {
+      "commit": "162f673bfd07588d9b5ae48517b5327cbe93dc54",
+      "computedHash": "03c0c972e8d881f8d369f3bd4205761109feba7b770523c50bcba6f3c83e685f",
+      "installMode": "copy",
+      "skillPath": "skills/conventional-commit/SKILL.md",
+      "source": "github/awesome-copilot",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

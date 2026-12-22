@@ -13,21 +13,22 @@ Primary sources:
 
 ## Version gate for this repo
 
-The `buzzpulse` package requires Python 3.10 or newer (`requires-python` in
-`pyproject.toml`; `truststore` 0.9 is what sets the floor). That gives:
+The `buzzpulse` package requires Python 3.12 or newer (`requires-python` in
+`pyproject.toml`). That gives:
 
 | Feature | PEP | Needs |
 | --- | --- | --- |
-| `list[str]`, `dict[str, int]`, `tuple[int, ...]` | 585 | 3.9 at runtime |
-| `X \| None` in annotations | 604 | 3.10 at runtime; the modules also use `from __future__ import annotations` |
-| `X \| Y` inside `isinstance` or at runtime | 604 | 3.10, available; the code still writes `isinstance(x, (A, B))` |
-| `typing.Self` | 673 | 3.11, or `typing_extensions`: not available |
+| `list[str]`, `dict[str, int]`, `tuple[int, ...]` | 585 | 3.9, available |
+| `X \| None` in annotations and at runtime (`isinstance` included) | 604 | 3.10, available; the code still writes `isinstance(x, (A, B))` |
 | `match` statement | 634 | 3.10, available but unused so far |
-| `class Foo[T]:` syntax | 695 | 3.12, not available |
+| `typing.Self`, `ExceptionGroup` | 673, 654 | 3.11, available |
+| `class Foo[T]:` and `type X = ...` syntax | 695 | 3.12, available |
+| `datetime.UTC` | | 3.11, used instead of `timezone.utc` |
+| Defaults for type parameters | 696 | 3.13, not available |
 
-Every module that uses modern annotation syntax starts with
-`from __future__ import annotations` (PEP 563). It makes annotations strings, so they
-are never evaluated at runtime and forward references need no quotes.
+Every module still starts with `from __future__ import annotations` (PEP 563). It
+makes annotations strings, so they are never evaluated at runtime and forward
+references need no quotes.
 
 ## PEP 484 essentials
 
