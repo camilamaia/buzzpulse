@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # /// script
-# requires-python = ">=3.9"
+# requires-python = ">=3.12"
 # dependencies = ["truststore>=0.9", "cryptography>=42"]
 # ///
 """Run every collector, keep the spreadsheet up to date and post the new mentions to Slack. One command.
@@ -31,7 +31,8 @@ Each step turns itself on when its credential is in the .env, and --no-x and
   Slack    SLACK_WEBHOOK_URL, or SLACK_USER_TOKEN (xoxp-, posts as you) or
            SLACK_BOT_TOKEN (xoxb-), + SLACK_CHANNEL_ID, shared by the topics unless one
            has its own (TOPIC_<NAME>_SLACK_CHANNEL_ID or _SLACK_WEBHOOK_URL). Accounts
-           with 1000+ followers get a standalone message, the rest go grouped.
+           with 1000+ followers get a standalone message, the rest go grouped. With
+           several topics every message starts with the topic's name.
 
 SHEET_TAB or TOPIC_<NAME>_SHEET_TAB names each topic's tab (default "<Name> mentions"),
 SHEET_OVERVIEW_TAB, SHEET_LOG_TAB and SHEET_STATE_TAB the other three (defaults
@@ -55,7 +56,7 @@ import time
 import traceback
 from collections import Counter
 from collections.abc import Callable, Sequence
-from datetime import datetime, timedelta, timezone, tzinfo
+from datetime import UTC, datetime, timedelta, tzinfo
 from functools import partial
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -89,7 +90,7 @@ NOTES_LAST_COL = "G"
 NOTES_ROWS = 100  # the overview tab is written this tall, so a shorter note clears what an older one left
 TABS = {"overview": ("SHEET_OVERVIEW_TAB", "Overview"), "log": ("SHEET_LOG_TAB", "Log"), "state": ("SHEET_STATE_TAB", "State")}
 NEWS_SOURCES = {"googlenews", "bingnews"}
-TZ: tzinfo = timezone.utc  # the spreadsheet shows times in TIMEZONE
+TZ: tzinfo = UTC  # the spreadsheet shows times in TIMEZONE
 TZ_NAME = "UTC"
 TZ_LABEL = "UTC"
 
@@ -102,7 +103,7 @@ def configure_timezone() -> None:
         TZ = ZoneInfo(name)
     except (ZoneInfoNotFoundError, ValueError):
         print(f"warning: unknown TIMEZONE {name!r}, showing times in UTC", file=sys.stderr)
-        TZ, name = timezone.utc, "UTC"
+        TZ, name = UTC, "UTC"
     TZ_NAME = name
     abbr = datetime.now(TZ).tzname() or name
     TZ_LABEL = os.environ.get("TIMEZONE_LABEL") or (abbr if abbr.isalpha() else name)
@@ -137,6 +138,8 @@ def notes(topics: Sequence[Topic]) -> list[list]:
     tabs = _terms(*(b.tab for b in topics))
     channels = sorted({b.slack_channel for b in topics if b.slack_channel})
     where = f"{_terms(*channels)} in Slack" if channels else "Slack"
+    if len(topics) > 1:
+        where += ", each message starting with the topic's name"
     window = "Last 7 days, every run"
     return [
         [f"How the {tabs} {'tabs are' if len(topics) > 1 else 'tab is'} built"],
@@ -229,7 +232,7 @@ def collectors_for(topic: Topic) -> dict[str, Callable[[datetime], list[dict]]]:
 
 def now_iso() -> str:
     """Now in UTC, ISO 8601 with seconds."""
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def x_record(p: dict) -> dict:
@@ -258,7 +261,7 @@ def poll_x(topic: Topic, state: State) -> list[dict]:
         # no cursor: the topic's X start time, else the last scan, else 10 minutes ago (re-reading the past is paid)
         start = topic.x_start or state.get(f"x_scanned_at/{topic.name}")
         if start:
-            earliest = datetime.now(timezone.utc) - xcol.RECENT
+            earliest = datetime.now(UTC) - xcol.RECENT
             try:
                 if datetime.fromisoformat(start.replace("Z", "+00:00")) < earliest:
                     start = xcol.utc_iso(earliest)  # the recent search reaches 7 days back at most
@@ -311,7 +314,7 @@ def score(m: dict) -> float:
     followers = m.get("author_followers") or 0
     engagement = (m.get("likes") or 0) + 2 * (m.get("comments") or 0) + 3 * (m.get("reposts") or 0) + (m.get("views") or 0) / 100
     posted = datetime.fromisoformat(m["posted_at"].replace("Z", "+00:00"))
-    days = max((datetime.now(timezone.utc) - posted).total_seconds() / 86400, 0)
+    days = max((datetime.now(UTC) - posted).total_seconds() / 86400, 0)
     return round(math.log10(followers + 1) * 1.5 + math.log10(engagement + 1) - days / 7, 2)
 
 
@@ -331,7 +334,7 @@ def local_time(iso: str) -> str:
     except ValueError:
         return iso
     if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
+        dt = dt.replace(tzinfo=UTC)
     return dt.astimezone(TZ).strftime("%Y-%m-%d %H:%M:%S")
 
 
@@ -458,7 +461,7 @@ def merge(rows: list[list], mentions: list[dict]) -> tuple[list[dict], dict[int,
                 continue
             fresh = metric_cells(m)
             current = row[FOLLOWERS:TEXT + 1]
-            if any(norm(a) != norm(b) for i, (a, b) in enumerate(zip(current, fresh)) if i != SCORE - FOLLOWERS):
+            if any(norm(a) != norm(b) for i, (a, b) in enumerate(zip(current, fresh, strict=True)) if i != SCORE - FOLLOWERS):
                 updates[n] = fresh
             continue
         if m["source"] in NEWS_SOURCES:
@@ -626,9 +629,10 @@ def row_record(row: list) -> dict:
 
 
 def send_slack(sheet: Sheets | None, topic: Topic, slack: slacksink.Slack | None, rows: list[list], dry_run: bool,
-               since: datetime | None) -> int:
+               since: datetime | None, label: str | None) -> int:
     """Send the rows with a Key and no Slack sent time (or show them, in dry-run), then record the time in O. Return how many went.
 
+    Every message starts with `label` (the topic's name, when there are several).
     Rows posted before `since` are marked skipped instead. A Google News link resolved
     for the message is written back to the row's URL. What was sent is recorded even
     when a later message fails.
@@ -637,7 +641,7 @@ def send_slack(sheet: Sheets | None, topic: Topic, slack: slacksink.Slack | None
     skipped = [n for n, row in pending if since and (t := cell_time(row[POSTED])) and t < since]
     items = [(n, row, slacksink.normalize(row_record(row))) for n, row in pending if n not in skipped]
     fmt = slack.format if slack else slacksink.format_for(topic.slack_webhook)
-    messages = slacksink.build_messages([it for _, _, it in items], HIGHLIGHT, fmt)
+    messages = slacksink.build_messages([it for _, _, it in items], HIGHLIGHT, fmt, label)
     row_of = {id(it): n for n, _, it in items}
     url_of = {n: (row[URL], it["url"]) for n, row, it in items}
     sent: list[int] = []
@@ -672,7 +676,7 @@ def mark_slack_sent(sheet: Sheets, topics: Sequence[Topic]) -> None:
 # ---------------------------------------------------------------- main
 
 def run_topic(topic: Topic, sheet: Sheets | None, slack: slacksink.Slack | None, state: State | None, since: datetime,
-              dry_run: bool, slack_since: datetime | None) -> dict:
+              dry_run: bool, slack_since: datetime | None, label: str | None) -> dict:
     """Collect, update the tab and send to Slack for one topic. Return the numbers for the log; an error ends up in them."""
     started = time.monotonic()
     log = {"found": 0, "new": 0, "refreshed": 0, "rows": 0, "sent": 0, "per_source": "", "errors": []}
@@ -688,14 +692,16 @@ def run_topic(topic: Topic, sheet: Sheets | None, slack: slacksink.Slack | None,
         if dry_run:
             print(f"\n  {caption_for(counts, len(all_rows), len(new))}")
             for m in sorted(new, key=score, reverse=True)[:15]:
-                print("  " + " | ".join(" ".join(str(c).split())[:60] for c in to_row(m)[:URL + 1] if c != ""))
+                cells = to_row(m)[:URL + 1]
+                cells[SCORE] = score(m)  # in the tab the formula computes it
+                print("  " + " | ".join(" ".join(str(c).split())[:60] for c in cells if c != ""))
             print()
         else:
             write_tab(sheet, topic, has_header, caption_for(counts, len(all_rows), len(new)), updates, new, FIRST_ROW + len(rows))  # type: ignore[arg-type]
             if state is not None:
                 state.flush()  # the X cursor moves once the posts are in the tab
         if slack is not None or dry_run:
-            log["sent"] = send_slack(sheet, topic, slack, all_rows, dry_run, slack_since)
+            log["sent"] = send_slack(sheet, topic, slack, all_rows, dry_run, slack_since, label)
     except Exception as e:  # noqa: BLE001  (one topic's failure stays in its log row)
         traceback.print_exc()
         log["errors"].append(f"{type(e).__name__}: {e}")
@@ -706,12 +712,13 @@ def run_topic(topic: Topic, sheet: Sheets | None, slack: slacksink.Slack | None,
 def run_once(topics: Sequence[Topic], sheet: Sheets | None, slacks: dict[str, slacksink.Slack], days: int, with_x: bool,
              dry_run: bool, slack_since: datetime | None) -> None:
     """One run over every topic, then the readers' note."""
-    since = datetime.now(timezone.utc) - timedelta(days=days)
+    since = datetime.now(UTC) - timedelta(days=days)
     print(f"{datetime.now().strftime('%H:%M:%S')} collecting since {since.date()}")
     state = State(sheet) if sheet is not None and with_x else None
     for topic in topics:
         print(f"{topic.name}:")
-        log = run_topic(topic, sheet, slacks.get(topic.name), state, since, dry_run, slack_since)
+        label = topic.name if len(topics) > 1 else None  # topics may share a channel: say which one a message is about
+        log = run_topic(topic, sheet, slacks.get(topic.name), state, since, dry_run, slack_since, label)
         if sheet is not None and not dry_run:
             try:
                 log_run(sheet, topic, log)

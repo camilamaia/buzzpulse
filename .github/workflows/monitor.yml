@@ -1,5 +1,7 @@
 # One run of the monitor every 10 minutes. The configuration comes from two secrets:
 # MONITOR_ENV (the whole .env) and GOOGLE_SERVICE_ACCOUNT_JSON (the service account's key).
+# The actions are pinned to commits (Dependabot proposes the updates) and the job can only
+# read the repository.
 name: Monitor
 
 on:
@@ -11,16 +13,19 @@ concurrency:
   group: monitor
   cancel-in-progress: false
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   run:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Write the configuration
         run: printf '%s\n' "$MONITOR_ENV" > .env
         env:

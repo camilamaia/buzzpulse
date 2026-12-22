@@ -20,7 +20,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 API = "https://api.x.com/2"
@@ -64,7 +64,7 @@ def get(path: str, params: dict) -> dict:
 
 def cmd_count(args: argparse.Namespace) -> None:
     """How many posts the topic's query has per day since its X start time (default: the last 7 days), and the cost estimate."""
-    start = args.topic.x_start or utc_iso(datetime.now(timezone.utc) - RECENT)
+    start = args.topic.x_start or utc_iso(datetime.now(UTC) - RECENT)
     data = get("/tweets/counts/recent", {"query": args.topic.x, "granularity": "day", "start_time": start})
     total = 0
     for row in data.get("data", []):
@@ -75,7 +75,7 @@ def cmd_count(args: argparse.Namespace) -> None:
 
 def utc_iso(dt: datetime) -> str:
     """Format a datetime as the API wants it: YYYY-MM-DDTHH:MM:SSZ."""
-    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return dt.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def scan(query: str, since_id: str | None, start_time: str | None = None) -> tuple[list[dict], str | None]:
@@ -96,7 +96,7 @@ def scan(query: str, since_id: str | None, start_time: str | None = None) -> tup
     if since_id:
         params["since_id"] = since_id
     else:
-        params["start_time"] = start_time or utc_iso(datetime.now(timezone.utc) - timedelta(minutes=10))
+        params["start_time"] = start_time or utc_iso(datetime.now(UTC) - timedelta(minutes=10))
 
     new, users, newest = [], {}, None
     seen: set[str] = set()
@@ -114,7 +114,7 @@ def scan(query: str, since_id: str | None, start_time: str | None = None) -> tup
                     "id": t["id"],
                     "url": f"https://x.com/{u.get('username', 'i')}/status/{t['id']}",
                     "posted_at": t["created_at"],
-                    "found_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                    "found_at": datetime.now(UTC).isoformat(timespec="seconds"),
                     "author": u.get("name"),
                     "handle": u.get("username"),
                     "verified": u.get("verified"),
