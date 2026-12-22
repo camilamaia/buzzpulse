@@ -31,6 +31,6 @@ jobs:
         env:
           MONITOR_ENV: ${{ secrets.MONITOR_ENV }}
       - name: Run once
-        run: uv run monitor.py --once
+        run: uv run --locked --no-dev buzzpulse --once
         env:
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}

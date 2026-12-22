@@ -33,7 +33,7 @@ Every collector takes a `since` date (default: 7 days ago), queries the topic's 
 deduplicates and returns the normalized record described below. What each one does,
 taken from the code:
 
-### Bluesky (`collectors/bluesky.py`)
+### Bluesky (`buzzpulse.collectors.bluesky`)
 
 - **Endpoint:** `app.bsky.feed.searchPosts` on `api.bsky.app`, sorted by latest,
   100 per page, paged until the cursor runs out (some queries refuse the second
@@ -54,7 +54,7 @@ taken from the code:
   post is a reply, its languages and `embed_text` (the links, link card and alt
   texts, which the topic's exclude pattern is matched on too).
 
-### Hacker News (`collectors/hackernews.py`)
+### Hacker News (`buzzpulse.collectors.hackernews`)
 
 - **Endpoint:** Algolia `search_by_date` at `hn.algolia.com`, tags `story` and
   `comment`, 100 per page, with `created_at_i` filtered by `since`.
@@ -69,7 +69,7 @@ taken from the code:
   characters. `extra` says whether it is a story or a comment, the parent story and
   the linked URL.
 
-### Google News (`collectors/googlenews.py`)
+### Google News (`buzzpulse.collectors.googlenews`)
 
 - **Endpoint:** the search RSS at `news.google.com/rss/search`, one feed per term
   per edition.
@@ -88,7 +88,7 @@ taken from the code:
   URL. The Slack sink resolves it to the real link when the mention is sent, and the
   monitor writes that link back to the row's URL column. Dedupe is by the item's GUID.
 
-### Bing News (`collectors/bingnews.py`)
+### Bing News (`buzzpulse.collectors.bingnews`)
 
 - **Endpoint:** the search RSS at `bing.com/news/search?format=rss`, one feed per
   term per market.
@@ -99,9 +99,9 @@ taken from the code:
 - **Reach and engagement:** none, like Google News. Bing wraps the link in
   `apiclick.aspx?url=`, which the collector unwraps, so the record has the
   article's real URL. Dedupe is by that URL, and the same article seen on both
-  Google and Bing is merged by title in `monitor.py`.
+  Google and Bing is merged by title in `merge.py`.
 
-### Mastodon (`collectors/mastodon.py`)
+### Mastodon (`buzzpulse.collectors.mastodon`)
 
 - **Endpoint:** the public hashtag timeline `/api/v1/timelines/tag/<tag>`, 40 per
   page, paged backwards until `since`. Mastodon has no global text search without
@@ -121,7 +121,7 @@ taken from the code:
 - **Handle:** `@user@instance`, with the instance added when the API returns only
   the local part. Dedupe is by the status URL.
 
-### Discourse (`collectors/discourse.py`)
+### Discourse (`buzzpulse.collectors.discourse`)
 
 - **Endpoint:** `/search.json` on each forum, with `after:<date>` and
   `order:latest`. Any Discourse forum answers it without a key.
@@ -137,7 +137,7 @@ taken from the code:
   and whether the post opened the thread. A forum that is down is reported on
   stderr and skipped.
 
-### X (`collectors/x.py`)
+### X (`buzzpulse.collectors.x`)
 
 - **Endpoint:** `/2/tweets/search/recent` on `api.x.com`, 100 per page, with
   author expansion. Paid per post read, so it runs only with `X_BEARER_TOKEN` and
@@ -197,7 +197,7 @@ with anything that is not a letter or a digit replaced by `_` (`acme-eu` becomes
 its own tab (default `<Name> mentions`) and its own Slack destination; two topics may
 name the same channel. A topic without its own `SLACK_CHANNEL_ID`, `SLACK_WEBHOOK_URL`,
 `SLACK_CHANNEL_NAME` or `X_START_TIME` uses the unprefixed one. The unprefixed `TERMS`
-and filters are ignored. `monitor.py` goes through the topics in order on every run.
+and filters are ignored. The monitor goes through the topics in order on every run.
 Two topics with their own tabs, posting to one channel:
 
 ```sh
@@ -224,21 +224,23 @@ when a pattern is added.
 ## Requirements
 
 - Python 3.12 or newer. The collectors and the Slack sink use the standard library only.
-- [uv](https://docs.astral.sh/uv/) for `monitor.py`, which declares its dependencies
-  (`truststore` and `cryptography`, which signs the service account's token) in a
-  PEP 723 block at the top of the file.
+- [uv](https://docs.astral.sh/uv/), which installs the package and its two dependencies
+  (`truststore` and `cryptography`, which signs the service account's token) from
+  `pyproject.toml` on the first `uv run`; `uv.lock` pins them. `pip install .` works
+  too, in a virtual environment.
 - A Google spreadsheet and a service account that can edit it (see
   [The spreadsheet](#the-spreadsheet)). `--dry-run` works without them.
 
 ## Running
 
-The single command is `monitor.py`:
+The single command is `buzzpulse` (`python -m buzzpulse` is the same), run from the
+directory that holds the `.env`:
 
 ```sh
-uv run monitor.py --dry-run          # collect, show the new rows and the Slack messages; write and send nothing
-uv run monitor.py --once             # one run and exit (cron, or a GitHub Actions workflow)
-uv run monitor.py                    # keep running, every 5 minutes
-uv run monitor.py --mark-slack-sent  # mark every row still to send as skipped, without sending, and exit
+uv run buzzpulse --dry-run          # collect, show the new rows and the Slack messages; write and send nothing
+uv run buzzpulse --once             # one run and exit (cron, or a GitHub Actions workflow)
+uv run buzzpulse                    # keep running, every 5 minutes
+uv run buzzpulse --mark-slack-sent  # mark every row still to send as skipped, without sending, and exit
 ```
 
 Each run, for each topic, fetches the mentions of the last `--days` days (default 7)
@@ -257,11 +259,18 @@ Each collector also runs on its own, for the first topic of `TOPICS` or the one 
 `--topic`, and prints a markdown table:
 
 ```sh
-python3 collectors/bluesky.py --since 2026-12-06
-python3 collectors/hackernews.py --topic globex --json out.json
-python3 collectors/discourse.py --forum meta.discourse.org
-python3 collectors/x.py count      # how many posts the query has per day and what it would cost
-python3 collectors/x.py --topic globex count   # same, with the other topic's query
+uv run -m buzzpulse.collectors.bluesky --since 2026-12-06
+uv run -m buzzpulse.collectors.hackernews --topic globex --json out.json
+uv run -m buzzpulse.collectors.discourse --forum meta.discourse.org
+uv run -m buzzpulse.collectors.x count      # how many posts the query has per day and what it would cost
+uv run -m buzzpulse.collectors.x --topic globex count   # same, with the other topic's query
+```
+
+The tests cover the layers that need no network (the configuration, the rows, the merge,
+the messages, the feeds); the dependency group `dev` holds pytest:
+
+```sh
+uv run pytest
 ```
 
 In Slack, accounts with 1000 followers or more get a standalone message (so they can
@@ -272,7 +281,8 @@ mentions`), since topics may share a channel.
 
 ## Configuration
 
-Copy `.env.example` to `.env` and fill in what you will use. The `.env` is in
+Copy `.env.example` to `.env` in the directory you run the monitor from (the checkout,
+usually) and fill in what you will use. The `.env` is in
 `.gitignore` and never enters the repository. The topic variables are in
 [Topics](#topics); the rest:
 
@@ -319,7 +329,7 @@ What the monitor keeps there:
 | Tab | Contents |
 | --- | --- |
 | one per topic (`SHEET_TAB`) | Row 1 the caption with the time of the last run and the count per source, row 2 the header, from row 3 one row per mention. Columns A:M are for the readers: when it was found and posted, source, author, handle (a link to the profile, or to the outlet's site), followers, likes, reposts, replies, views, score, text and URL. Column N is the mention's key (the link the source gave) and column O when it was sent to Slack, both hidden. |
-| `Overview` | A note for the readers (`notes()` in `monitor.py`): what runs when, the topics and their terms, what each source searches and keeps, what each column means, the score and the rules. The facts come from the configuration; it is written every run. |
+| `Overview` | A note for the readers (`notes()` in `overview.py`): what runs when, the topics and their terms, what each source searches and keeps, what each column means, the score and the rules. The facts come from the configuration; it is written every run. |
 | `Log` | One row per topic per run: when, how long, what the sources returned, what was new, refreshed and sent to Slack, and any error. The newest 3000 rows are kept. |
 | `State` | The X cursor per topic (`since_id` and the time of the last scan). Created only when X is on. |
 
@@ -344,7 +354,7 @@ per user; a run makes about six per topic.
 
 ## Running on GitHub Actions
 
-`.github/workflows/monitor.yml` runs `monitor.py --once` every 10 minutes. It needs
+`.github/workflows/monitor.yml` runs `buzzpulse --once` every 10 minutes. It needs
 two repository secrets (*Settings > Secrets and variables > Actions*):
 
 | Secret | Contents |
@@ -386,13 +396,36 @@ engagement = likes + 2 * replies + 3 * reposts + views / 100
 ## Layout
 
 ```
-monitor.py              single command: collectors, spreadsheet and Slack, per topic
-topics.py               reads the topics from the environment: terms, patterns, tab, channel
-sheets.py               Google Sheets through a service account: tabs, reads, writes
-collectors/             one module per source, each runs on its own and exposes fetch(since, ...)
-sinks/slack.py          the Slack messages and their sending
+pyproject.toml          the package: metadata, dependencies, the buzzpulse command, pytest
+uv.lock                 the pinned dependencies uv installs
+src/buzzpulse/          the package, one concept per module
+  cli.py                the command: arguments, configuration, the loop (python -m buzzpulse too)
+  monitor.py            one run: collect, merge into the tab, send, log
+  topics.py             the topics, read from the environment: terms, patterns, tab, channel
+  env.py                the .env, list variables and the names of the monitor's tabs
+  errors.py             the errors the package raises
+  clock.py              the display time zone and the times written to the spreadsheet
+  sheets.py             Google Sheets through a service account: tabs, reads, writes
+  rows.py               the columns of a tab, a mention as a row, the score
+  merge.py              what a run changes in a tab: new rows, refreshed metrics, counts
+  tab.py                reading and writing a topic's tab
+  delivery.py           the Slack step: which rows go, and the record in column O
+  overview.py           the readers' note in the overview tab
+  runlog.py, state.py   the Log tab; the State tab with the X cursor
+  collectors/           one module per source, each runs on its own and exposes fetch(since, ...);
+                        http.py, rss.py, text.py and cli.py are what they share
+  sinks/                slack.py sends; slack_messages.py writes the messages
+tests/                  pytest, for the layers that need no network: uv run pytest
 .github/workflows/      the scheduled run on GitHub Actions and the Scorecard analysis
-.claude/skills/         review skills: openssf-security, python-peps and conventional-commit
+.claude/skills/         review skills: openssf-security, python-peps, python-project-structure,
+                        python-design-patterns and conventional-commit
+
+The modules depend in one direction: the command on the run, the run on the tab, the
+delivery and the notes, those on the rows, the clock, the sheets, the collectors and the
+sinks, and everything on the topics, the environment and the errors. Nothing edits
+`sys.path`, every module names its public interface in `__all__`, and the time zone and
+the message format are values passed around (`clock.Zone`, `slack_messages.Formatter`),
+not module globals.
 ```
 
 ## Security
@@ -423,12 +456,13 @@ What that means here:
   publishes the score behind the badge at the top and sends the report to the
   Security tab.
 
-The skills in `.claude/skills/` guide code review against those rules and against
-PEPs 8, 20, 257 and 484. To check the style without installing anything in the
-repository:
+The skills in `.claude/skills/` guide code review against those rules, against PEPs 8,
+20, 257 and 484, and against the project structure and design pattern guides (one
+concept per file, explicit `__all__`, single responsibility, no hidden state). To check
+the style without installing anything in the repository:
 
 ```sh
-uvx ruff check . --select E,F,W,N,B,D,UP,BLE,S --ignore D203,D213,E501 --target-version py312
+uvx ruff check src --select E,F,W,N,B,D,UP,BLE,S --ignore D203,D213,E501 --target-version py312
 ```
 
 ## License

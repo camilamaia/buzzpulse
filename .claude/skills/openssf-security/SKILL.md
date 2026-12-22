@@ -1,6 +1,6 @@
 ---
 name: openssf-security
-description: Apply the OpenSSF (Open Source Security Foundation) secure coding rules for Python and the OpenSSF Concise Guide for Developing More Secure Software. Use when writing, reviewing, or refactoring Python code in this repo (collectors, sinks, monitor.py), when handling secrets, network calls, subprocess, logging, file or archive handling, deserialization, or randomness, when writing or changing a GitHub Actions workflow in .github/workflows (action pinning, token permissions), and when asked about the project's security posture, dependencies, or release hygiene.
+description: Apply the OpenSSF (Open Source Security Foundation) secure coding rules for Python and the OpenSSF Concise Guide for Developing More Secure Software. Use when writing, reviewing, or refactoring Python code in this repo (the buzzpulse package: collectors, sinks, the monitor), when handling secrets, network calls, subprocess, logging, file or archive handling, deserialization, or randomness, when writing or changing a GitHub Actions workflow in .github/workflows (action pinning, token permissions), and when asked about the project's security posture, dependencies, or release hygiene.
 ---
 
 # OpenSSF security

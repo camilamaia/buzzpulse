@@ -25,12 +25,12 @@ from pathlib import Path
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding
 
+from buzzpulse.errors import SheetsError
+
+__all__ = ["API", "SCOPE", "Sheets", "a1"]
+
 API = "https://sheets.googleapis.com/v4/spreadsheets"
 SCOPE = "https://www.googleapis.com/auth/spreadsheets"
-
-
-class SheetsError(Exception):
-    """Missing credential, or the API refused a call."""
 
 
 def a1(tab: str, cells: str | None = None) -> str:
