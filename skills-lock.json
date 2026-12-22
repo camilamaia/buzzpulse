@@ -7,6 +7,14 @@
       "skillPath": "skills/conventional-commit/SKILL.md",
       "source": "github/awesome-copilot",
       "sourceType": "github"
+    },
+    "python-testing-patterns": {
+      "commit": "40d8d5db4f9652b26b06c1e95d74098e167f3193",
+      "computedHash": "8113c05a831d4872c9294b0df26a335c09af423ee2e23d8b9b6817b300d96796",
+      "installMode": "copy",
+      "skillPath": "plugins/python-development/skills/python-testing-patterns/SKILL.md",
+      "source": "wshobson/agents",
+      "sourceType": "github"
     }
   },
   "version": 2
