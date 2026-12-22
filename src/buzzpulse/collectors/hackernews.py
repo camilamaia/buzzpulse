@@ -3,43 +3,32 @@
 Searches stories and comments, and brings the author's karma as a reach proxy.
 
 Usage:
-    python3 collectors/hackernews.py                      # last 7 days, table
-    python3 collectors/hackernews.py --since 2026-12-06   # from a date
-    python3 collectors/hackernews.py --json out.json      # also write JSON
+    uv run -m buzzpulse.collectors.hackernews                      # last 7 days, table
+    uv run -m buzzpulse.collectors.hackernews --since 2026-12-06   # from a date
+    uv run -m buzzpulse.collectors.hackernews --json out.json      # also write JSON
 """
 
 from __future__ import annotations
 
-import argparse
-import html
-import json
 import re
-import sys
-import urllib.error
 import urllib.parse
-import urllib.request
 from collections.abc import Sequence
-from datetime import datetime, timedelta, timezone
-from pathlib import Path
+from datetime import datetime
+
+from buzzpulse.collectors import cli
+from buzzpulse.collectors.http import get_json
+from buzzpulse.collectors.text import one_line, strip_html
+from buzzpulse.errors import FetchError
+
+__all__ = ["API", "TABLE", "fetch", "get", "main", "normalize", "search"]
 
 API = "https://hn.algolia.com/api/v1"
-USER_AGENT = "buzzpulse/0.1"
 # Algolia also matches loose words; fetch() keeps only what matches the topic's pattern (topics.py).
-
-
-class FetchError(Exception):
-    """The API returned an error."""
 
 
 def get(path: str, **params) -> dict:
     """GET an API path and return its JSON."""
-    url = f"{API}/{path}" + (f"?{urllib.parse.urlencode(params)}" if params else "")
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            return json.load(resp)
-    except urllib.error.HTTPError as e:
-        raise FetchError(f"HTTP {e.code} at {url}: {e.read()[:300]!r}") from e
+    return get_json(f"{API}/{path}" + (f"?{urllib.parse.urlencode(params)}" if params else ""))
 
 
 def search(query: str, since: datetime) -> list[dict]:
@@ -60,16 +49,11 @@ def search(query: str, since: datetime) -> list[dict]:
             return hits
 
 
-def strip_html(s: str) -> str:
-    """Remove tags and unescape HTML entities."""
-    return html.unescape(re.sub(r"<[^>]+>", " ", s or "")).strip()
-
-
 def normalize(h: dict, karma: dict[str, int]) -> dict:
     """Convert an Algolia hit into the collectors' normalized record."""
     is_story = "story" in h.get("_tags", [])
     text = h.get("title") or ""
-    body = strip_html(h.get("story_text") or h.get("comment_text") or "")
+    body = strip_html(h.get("story_text") or h.get("comment_text") or "", sep=" ")
     if body:
         text = (text + "\n\n" + body).strip() if text else body
     return {
@@ -110,48 +94,19 @@ def fetch(since: datetime, queries: Sequence[str], pattern: re.Pattern) -> list[
     return [normalize(h, karma) for h in seen.values()]
 
 
-def one_line(text: str, limit: int) -> str:
-    """Text for the table: no control characters (newlines included) and no pipes."""
-    return re.sub(r"[\x00-\x1f\x7f]+", " ", text).replace("|", "\\|")[:limit]
+TABLE = cli.Table(
+    noun="items",
+    columns=("Kind", "Author", "Followers", "Replies", "Date", "Text", "Link"),
+    cells=lambda m: (m["extra"]["kind"], m["handle"], m["author_followers"], m["comments"], m["posted_at"][:10],
+                     one_line(m["text"], 90), m["url"]),
+    sort_key=lambda m: (m["comments"], m["author_followers"]),
+)
 
 
 def main() -> None:
     """Command line: print the table and, with --json, write the records."""
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from topics import cli_topic  # noqa: E402  (the terms come from the environment; see topics.py)
-
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--since", help="earliest date, YYYY-MM-DD (default: 7 days ago)")
-    ap.add_argument("--topic", help="topic of TOPICS whose terms to search (default: the first)")
-    ap.add_argument("--json", help="write the normalized records to this file")
-    args = ap.parse_args()
-    topic = cli_topic(args.topic)
-
-    since = (
-        datetime.fromisoformat(args.since).replace(tzinfo=timezone.utc)
-        if args.since
-        else datetime.now(timezone.utc) - timedelta(days=7)
-    )
-    mentions = fetch(since, topic.hackernews, topic.pattern)
-    mentions.sort(key=lambda m: (m["comments"], m["author_followers"]), reverse=True)
-
-    if args.json:
-        Path(args.json).write_text(json.dumps(mentions, ensure_ascii=False, indent=2))
-
-    print(f"{len(mentions)} items since {since.date()}\n")
-    print("| Kind | Author | Followers | Replies | Date | Text | Link |")
-    print("| --- | --- | --- | --- | --- | --- | --- |")
-    for m in mentions:
-        print(
-            f"| {m['extra']['kind']} | {m['handle']} | {m['author_followers']} | {m['comments']} | "
-            f"{m['posted_at'][:10]} | {one_line(m['text'], 90)} | {m['url']} |"
-        )
+    cli.run(__doc__, lambda topic, since, _args: fetch(since, topic.hackernews, topic.pattern), TABLE)
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except FetchError as e:
-        sys.exit(str(e))
-    except KeyboardInterrupt:
-        sys.exit(130)
+    main()

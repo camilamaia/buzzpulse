@@ -13,15 +13,16 @@ Primary sources:
 
 ## Version gate for this repo
 
-`monitor.py` requires Python 3.9 or newer. That gives:
+The `buzzpulse` package requires Python 3.10 or newer (`requires-python` in
+`pyproject.toml`; `truststore` 0.9 is what sets the floor). That gives:
 
 | Feature | PEP | Needs |
 | --- | --- | --- |
 | `list[str]`, `dict[str, int]`, `tuple[int, ...]` | 585 | 3.9 at runtime |
-| `X \| None` in annotations | 604 | 3.10 at runtime, or 3.9 with `from __future__ import annotations` |
-| `X \| Y` inside `isinstance` or at runtime | 604 | 3.10 only; on 3.9 use `isinstance(x, (A, B))` or `typing.Union` |
-| `typing.Self` | 673 | 3.11, or `typing_extensions` |
-| `match` statement | 634 | 3.10, not available |
+| `X \| None` in annotations | 604 | 3.10 at runtime; the modules also use `from __future__ import annotations` |
+| `X \| Y` inside `isinstance` or at runtime | 604 | 3.10, available; the code still writes `isinstance(x, (A, B))` |
+| `typing.Self` | 673 | 3.11, or `typing_extensions`: not available |
+| `match` statement | 634 | 3.10, available but unused so far |
 | `class Foo[T]:` syntax | 695 | 3.12, not available |
 
 Every module that uses modern annotation syntax starts with

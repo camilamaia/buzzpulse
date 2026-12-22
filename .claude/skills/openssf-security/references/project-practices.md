@@ -74,9 +74,10 @@ Start with the items that cost little and close the common doors:
 
 - Secrets only in `.env` (gitignored) or the environment, with `.env.example` holding
   placeholders. Add a secret scanner (`gitleaks` or GitHub secret scanning).
-- Pin dependencies (the PEP 723 block in `monitor.py` or a lock file) and run `pip-audit`
+- Pin dependencies (`pyproject.toml` declares them, `uv.lock` pins them) and run `pip-audit`
   or Dependabot. Wait a few days before adopting a fresh release.
 - Add `SECURITY.md` with a reporting contact.
 - Protect `main` and require review.
 - Tests cover the parsers with hostile input (log injection, odd encodings, huge
-  payloads), not only the happy path.
+  payloads), not only the happy path. `tests/` starts that: the RSS parser refusing a
+  DOCTYPE, the .env quoting rules, the message escaping.
