@@ -1,5 +1,7 @@
 # buzzpulse
 
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/camilamaia/buzzpulse/badge)](https://scorecard.dev/viewer/?uri=github.com/camilamaia/buzzpulse)
+
 Monitor of mentions of a topic across social networks, forums and the press. A topic is
 a set of search terms with its filters and destinations: a brand, a product, a
 competitor, a person, an event. You put the terms in the `.env`; the monitor collects
@@ -191,11 +193,12 @@ SLACK_CHANNEL_ID=C0123456789
 Several topics: `TOPICS` names them, comma-separated, and each one reads the same
 variables with the prefix `TOPIC_<NAME>_`, where `<NAME>` is the name in upper case
 with anything that is not a letter or a digit replaced by `_` (`acme-eu` becomes
-`TOPIC_ACME_EU_`). Names use lower-case letters, digits, `-` and `_`. The unprefixed
-`X_START_TIME`, `SLACK_CHANNEL_ID`, `SLACK_WEBHOOK_URL` and `SLACK_CHANNEL_NAME` are the
-defaults shared by every topic; the default tab is `<Name> mentions`; the unprefixed
-`TERMS` and filters are ignored. The monitor goes through the topics in order on every
-run. Two topics that share one Slack channel but have their own tabs:
+`TOPIC_ACME_EU_`). Names use lower-case letters, digits, `-` and `_`. Each topic has
+its own tab (default `<Name> mentions`) and its own Slack destination; two topics may
+name the same channel. A topic without its own `SLACK_CHANNEL_ID`, `SLACK_WEBHOOK_URL`,
+`SLACK_CHANNEL_NAME` or `X_START_TIME` uses the unprefixed one. The unprefixed `TERMS`
+and filters are ignored. The monitor goes through the topics in order on every run.
+Two topics with their own tabs, posting to one channel:
 
 ```sh
 TOPICS=acme,globex
@@ -205,10 +208,13 @@ TOPIC_ACME_HEADLINE=\bacme\b
 TOPIC_ACME_EXCLUDE=acme\s+corporation
 TOPIC_ACME_DOMAIN=acme.io
 TOPIC_ACME_SHEET_TAB=All mentions
+TOPIC_ACME_SLACK_CHANNEL_ID=C0123456789
+TOPIC_ACME_SLACK_CHANNEL_NAME=#mentions
 TOPIC_GLOBEX_TERMS=globex
 TOPIC_GLOBEX_EXCLUDE=acme\s*\.?\s*io\b|acmeio|globex\s+festival
-SLACK_CHANNEL_ID=C0123456789
-SLACK_CHANNEL_NAME=#mentions
+TOPIC_GLOBEX_SLACK_CHANNEL_ID=C0123456789
+TOPIC_GLOBEX_SLACK_CHANNEL_NAME=#mentions
+SLACK_BOT_TOKEN=xoxb-...
 ```
 
 The exclude of `globex` names acme's terms: a post that names both topics is in the
@@ -217,7 +223,7 @@ when a pattern is added.
 
 ## Requirements
 
-- Python 3.10 or newer. The collectors and the Slack sink use the standard library only.
+- Python 3.12 or newer. The collectors and the Slack sink use the standard library only.
 - [uv](https://docs.astral.sh/uv/), which installs the package and its two dependencies
   (`truststore` and `cryptography`, which signs the service account's token) from
   `pyproject.toml` on the first `uv run`; `uv.lock` pins them. `pip install .` works
@@ -270,6 +276,8 @@ uv run pytest
 In Slack, accounts with 1000 followers or more get a standalone message (so they can
 have a thread); the rest goes grouped into one message per run. Everything is sent,
 except what the topic's exclude pattern drops; the threshold only changes the grouping.
+With several topics every message starts with the topic's name (`globex: 5 new
+mentions`), since topics may share a channel.
 
 ## Configuration
 
@@ -356,7 +364,10 @@ two repository secrets (*Settings > Secrets and variables > Actions*):
 
 The workflow writes `MONITOR_ENV` to `.env` and passes the key through the
 environment, so nothing about the topics or the credentials is in the repository.
-`concurrency` keeps two runs from overlapping. A scheduled run can start minutes late
+`concurrency` keeps two runs from overlapping. The job's token can only read the
+repository (`permissions: contents: read`, nothing at the workflow level), the
+checkout does not keep it, and the two actions are pinned to commit hashes, which
+`.github/dependabot.yml` keeps current with a weekly pull request. A scheduled run can start minutes late
 when GitHub is busy, and a repository with no commits for 60 days has its schedules
 disabled until someone touches it. In a public repository the workflow's output is
 public: it shows the topic names and the counts, never the mentions or the
@@ -405,9 +416,9 @@ src/buzzpulse/          the package, one concept per module
                         http.py, rss.py, text.py and cli.py are what they share
   sinks/                slack.py sends; slack_messages.py writes the messages
 tests/                  pytest, for the layers that need no network: uv run pytest
-.github/workflows/      the scheduled run on GitHub Actions
-.claude/skills/         review skills: openssf-security, python-peps, python-project-structure and
-                        python-design-patterns
+.github/workflows/      the scheduled run on GitHub Actions and the Scorecard analysis
+.claude/skills/         review skills: openssf-security, python-peps, python-project-structure,
+                        python-design-patterns and conventional-commit
 
 The modules depend in one direction: the command on the run, the run on the tab, the
 delivery and the notes, those on the rows, the clock, the sheets, the collectors and the
@@ -439,6 +450,11 @@ What that means here:
 - Exceptions are specific (`FetchError`, `SlackError`, `ConfigError`) and never pass
   silently: a collector that is down goes to stderr and does not end the run.
 - JSON and XML only; no `pickle`, `eval` or subprocess.
+- The repository itself is checked by the
+  [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/camilamaia/buzzpulse)
+  (`.github/workflows/scorecard.yml`), once a week and on every push to `main`. It
+  publishes the score behind the badge at the top and sends the report to the
+  Security tab.
 
 The skills in `.claude/skills/` guide code review against those rules, against PEPs 8,
 20, 257 and 484, and against the project structure and design pattern guides (one
@@ -446,7 +462,7 @@ concept per file, explicit `__all__`, single responsibility, no hidden state). T
 the style without installing anything in the repository:
 
 ```sh
-uvx ruff check src --select E,F,W,N,B,D,UP,BLE,S --ignore D203,D213,E501 --target-version py310
+uvx ruff check src --select E,F,W,N,B,D,UP,BLE,S --ignore D203,D213,E501 --target-version py312
 ```
 
 ## License

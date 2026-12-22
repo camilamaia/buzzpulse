@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import timezone
+from datetime import UTC
 
 import pytest
 
@@ -17,6 +17,6 @@ def test_parser_defaults():
 
 def test_parse_since_uses_the_display_zone_and_rejects_junk():
     assert parse_since(None) is None
-    assert parse_since("2026-12-08T12:00").tzinfo == timezone.utc
+    assert parse_since("2026-12-08T12:00").tzinfo == UTC
     with pytest.raises(SystemExit):
         parse_since("not a date")

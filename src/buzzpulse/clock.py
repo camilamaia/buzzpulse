@@ -12,10 +12,10 @@ import os
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone, tzinfo
+from datetime import UTC, datetime, timedelta, tzinfo
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-__all__ = ["UTC", "Zone", "cell_time", "configure", "local_time", "now_iso", "stamp", "with_tz", "zone"]
+__all__ = ["UTC_ZONE", "Zone", "cell_time", "configure", "local_time", "now_iso", "stamp", "with_tz", "zone"]
 
 SHOWN = "%Y-%m-%d %H:%M:%S"  # how the spreadsheet shows a time
 
@@ -36,13 +36,13 @@ class Zone:
             tz: tzinfo = ZoneInfo(name)
         except (ZoneInfoNotFoundError, ValueError):
             print(f"warning: unknown TIMEZONE {name!r}, showing times in UTC", file=sys.stderr)
-            tz, name = timezone.utc, "UTC"
+            tz, name = UTC, "UTC"
         abbr = datetime.now(tz).tzname() or name
         return cls(name, os.environ.get("TIMEZONE_LABEL") or (abbr if abbr.isalpha() else name), tz)
 
 
-UTC = Zone("UTC", "UTC", timezone.utc)
-_zone = UTC
+UTC_ZONE = Zone("UTC", "UTC", UTC)
+_zone = UTC_ZONE
 
 
 def configure(z: Zone) -> None:
@@ -58,7 +58,7 @@ def zone() -> Zone:
 
 def now_iso() -> str:
     """Now in UTC, ISO 8601 with seconds."""
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def stamp() -> str:
@@ -75,7 +75,7 @@ def local_time(iso: str) -> str:
     except ValueError:
         return iso
     if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
+        dt = dt.replace(tzinfo=UTC)
     return dt.astimezone(_zone.tz).strftime(SHOWN)
 
 

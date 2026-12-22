@@ -23,9 +23,9 @@ def clean_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     for name in list(os.environ):
         if name in VARS or name.startswith("TOPIC_"):
             monkeypatch.delenv(name)
-    clock.configure(clock.UTC)
+    clock.configure(clock.UTC_ZONE)
     yield
-    clock.configure(clock.UTC)
+    clock.configure(clock.UTC_ZONE)
 
 
 def mention(**over: object) -> dict:

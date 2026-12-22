@@ -9,7 +9,8 @@ directory), and --no-x and --no-slack turn them off:
   Slack    SLACK_WEBHOOK_URL, or SLACK_USER_TOKEN (xoxp-, posts as you) or
            SLACK_BOT_TOKEN (xoxb-), + SLACK_CHANNEL_ID, shared by the topics unless one
            has its own (TOPIC_<NAME>_SLACK_CHANNEL_ID or _SLACK_WEBHOOK_URL). Accounts
-           with 1000+ followers get a standalone message, the rest go grouped.
+           with 1000+ followers get a standalone message, the rest go grouped. With
+           several topics every message starts with the topic's name.
 
 SHEET_TAB or TOPIC_<NAME>_SHEET_TAB names each topic's tab (default "<Name> mentions"),
 SHEET_OVERVIEW_TAB, SHEET_LOG_TAB and SHEET_STATE_TAB the other three (defaults

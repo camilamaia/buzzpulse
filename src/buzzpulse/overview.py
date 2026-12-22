@@ -32,6 +32,8 @@ def notes(topics: Sequence[Topic]) -> list[list]:
     tabs = _terms(*(b.tab for b in topics))
     channels = sorted({b.slack_channel for b in topics if b.slack_channel})
     where = f"{_terms(*channels)} in Slack" if channels else "Slack"
+    if len(topics) > 1:
+        where += ", each message starting with the topic's name"
     window = "Last 7 days, every run"
     return [
         [f"How the {tabs} {'tabs are' if len(topics) > 1 else 'tab is'} built"],

@@ -15,7 +15,7 @@ import re
 import urllib.parse
 import xml.etree.ElementTree as ET
 from collections.abc import Sequence
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 
 from buzzpulse.collectors import cli
@@ -57,7 +57,7 @@ def normalize(item: ET.Element, mkt: str, pattern: re.Pattern) -> dict:
     """Convert an RSS item into the collectors' normalized record."""
     url = real_url(item.findtext("link") or "")
     title = item.findtext("title") or ""
-    published = parsedate_to_datetime(item.findtext("pubDate")).astimezone(timezone.utc)
+    published = parsedate_to_datetime(item.findtext("pubDate")).astimezone(UTC)
     return {
         "source": "bingnews",
         "url": url,

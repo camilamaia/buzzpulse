@@ -31,6 +31,13 @@ def test_build_messages_splits_singles_and_digest():
     assert text.index("<u3|") < text.index("<u2|")  # most followers first
 
 
+def test_label_opens_every_message_and_one_mention_is_singular():
+    items = [item(followers=5000), item(url="u2", followers=10)]
+    (single, _, _), (digest, _, _) = build_messages(items, 1000, label="acme")
+    assert single.startswith("*acme* · *Bluesky* · <https://bsky.app/p/1|@ann> (Ann)")
+    assert digest.startswith("*acme: 1 new mention* (")
+
+
 def test_plain_format_has_no_markup_and_bare_urls():
     ((text, _, _),) = build_messages([item(followers=5000)], 1000, "plain")
     assert text == "Bluesky · @ann (Ann) · 5k followers · 1 like · 2 replies\nhello <world> & co\nhttps://bsky.app/p/1"

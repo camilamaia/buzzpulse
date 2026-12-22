@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -15,10 +15,10 @@ from conftest import mention
 
 
 def test_score_known_values():
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(UTC).isoformat()
     assert score(mention(posted_at=now)) == 7.0  # 9999 followers: 6; 9 likes: 1; just posted: 0
     assert score(mention(author_followers=None, likes=0, posted_at=now)) == 0.0
-    week_ago = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
+    week_ago = (datetime.now(UTC) - timedelta(days=7)).isoformat()
     assert score(mention(posted_at=week_ago)) == pytest.approx(6.0, abs=0.01)  # a week takes 1 away
 
 
@@ -33,7 +33,7 @@ def test_to_row_layout():
 
 def test_to_row_without_found_at_stamps_now():
     found = cell_time(to_row(mention())[FOUND])
-    assert found is not None and datetime.now(timezone.utc) - found < timedelta(minutes=1)
+    assert found is not None and datetime.now(UTC) - found < timedelta(minutes=1)
 
 
 @pytest.mark.parametrize(

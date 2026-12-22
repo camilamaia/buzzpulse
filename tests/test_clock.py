@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from buzzpulse import clock
-from buzzpulse.clock import UTC, Zone, cell_time, local_time, with_tz
+from buzzpulse.clock import UTC_ZONE, Zone, cell_time, local_time, with_tz
 
 
 def test_zone_from_env_defaults_to_utc():
@@ -36,8 +36,8 @@ def test_local_time_and_headers_follow_the_configured_zone():
 
 
 def test_cell_time_reads_text_serial_numbers_and_iso():
-    clock.configure(UTC)
-    assert cell_time("2026-12-22 09:30:00") == datetime(2026, 12, 22, 9, 30, tzinfo=timezone.utc)
-    assert cell_time(45000.5) == datetime(1899, 12, 30, tzinfo=timezone.utc) + timedelta(days=45000.5)
+    clock.configure(UTC_ZONE)
+    assert cell_time("2026-12-22 09:30:00") == datetime(2026, 12, 22, 9, 30, tzinfo=UTC)
+    assert cell_time(45000.5) == datetime(1899, 12, 30, tzinfo=UTC) + timedelta(days=45000.5)
     assert cell_time("2026-12-22T09:30:00+02:00").utcoffset() == timedelta(hours=2)
     assert cell_time("") is None and cell_time(None) is None and cell_time(True) is None and cell_time("x") is None
