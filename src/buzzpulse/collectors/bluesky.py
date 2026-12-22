@@ -5,50 +5,34 @@ posts and app.bsky.actor.getProfiles for the author's follower count. Returns th
 same normalized record as the other collectors.
 
 Usage:
-    python3 collectors/bluesky.py                      # last 7 days, table
-    python3 collectors/bluesky.py --since 2026-12-06   # from a date
-    python3 collectors/bluesky.py --json out.json      # also write JSON
+    uv run -m buzzpulse.collectors.bluesky                      # last 7 days, table
+    uv run -m buzzpulse.collectors.bluesky --since 2026-12-06   # from a date
+    uv run -m buzzpulse.collectors.bluesky --json out.json      # also write JSON
 """
 
 from __future__ import annotations
 
-import argparse
-import json
-import re
 import sys
-import time
-import urllib.error
 import urllib.parse
-import urllib.request
 from collections.abc import Sequence
-from datetime import UTC, datetime, timedelta
-from pathlib import Path
+from datetime import datetime
+
+from buzzpulse.collectors import cli
+from buzzpulse.collectors.http import get_json
+from buzzpulse.collectors.text import one_line
+from buzzpulse.errors import FetchError
+
+__all__ = ["API", "EMBED_KEYS", "TABLE", "embed_text", "fetch", "followers_by_did", "get", "main", "normalize", "search"]
 
 API = "https://api.bsky.app/xrpc"
-USER_AGENT = "buzzpulse/0.1"
 # searchPosts takes one query at a time; one per term, deduplicated by uri. The terms
 # and the optional link domain are the topic's (topics.py).
 EMBED_KEYS = ("uri", "title", "description", "alt")  # what the search matches on besides the text
 
 
-class FetchError(Exception):
-    """The API returned an error or the retries ran out."""
-
-
 def get(method: str, **params) -> dict:
     """Call an XRPC method and return its JSON; retry on 429."""
-    url = f"{API}/{method}?{urllib.parse.urlencode(params, doseq=True)}"
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    for attempt in range(3):
-        try:
-            with urllib.request.urlopen(req, timeout=30) as resp:
-                return json.load(resp)
-        except urllib.error.HTTPError as e:
-            if e.code == 429 and attempt < 2:
-                time.sleep(5)
-                continue
-            raise FetchError(f"HTTP {e.code} at {url}: {e.read()[:300]!r}") from e
-    raise FetchError(f"failed after 3 attempts: {url}")
+    return get_json(f"{API}/{method}?{urllib.parse.urlencode(params, doseq=True)}", attempts=3)
 
 
 def search(since: datetime, **filters) -> list[dict]:
@@ -152,48 +136,19 @@ def fetch(since: datetime, queries: Sequence[str], domain: str | None = None) ->
     return [normalize(p, followers) for p in seen.values()]
 
 
-def one_line(text: str, limit: int) -> str:
-    """Text for the table: no control characters (newlines included) and no pipes."""
-    return re.sub(r"[\x00-\x1f\x7f]+", " ", text).replace("|", "\\|")[:limit]
+TABLE = cli.Table(
+    noun="posts",
+    columns=("Author", "Followers", "Likes", "Reposts", "Replies", "Date", "Text", "Link"),
+    cells=lambda m: (m["handle"], m["author_followers"], m["likes"], m["reposts"], m["comments"], m["posted_at"][:10],
+                     one_line(m["text"], 90), m["url"]),
+    sort_key=lambda m: (m["author_followers"], m["likes"]),
+)
 
 
 def main() -> None:
     """Command line: print the table and, with --json, write the records."""
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from topics import cli_topic  # noqa: E402  (the terms come from the environment; see topics.py)
-
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--since", help="earliest date, YYYY-MM-DD (default: 7 days ago)")
-    ap.add_argument("--topic", help="topic of TOPICS whose terms to search (default: the first)")
-    ap.add_argument("--json", help="write the normalized records to this file")
-    args = ap.parse_args()
-    topic = cli_topic(args.topic)
-
-    since = (
-        datetime.fromisoformat(args.since).replace(tzinfo=UTC)
-        if args.since
-        else datetime.now(UTC) - timedelta(days=7)
-    )
-    mentions = fetch(since, topic.bluesky, topic.bluesky_domain)
-    mentions.sort(key=lambda m: (m["author_followers"], m["likes"]), reverse=True)
-
-    if args.json:
-        Path(args.json).write_text(json.dumps(mentions, ensure_ascii=False, indent=2))
-
-    print(f"{len(mentions)} posts since {since.date()}\n")
-    print("| Author | Followers | Likes | Reposts | Replies | Date | Text | Link |")
-    print("| --- | --- | --- | --- | --- | --- | --- | --- |")
-    for m in mentions:
-        print(
-            f"| {m['handle']} | {m['author_followers']} | {m['likes']} | {m['reposts']} | {m['comments']} | "
-            f"{m['posted_at'][:10]} | {one_line(m['text'], 90)} | {m['url']} |"
-        )
+    cli.run(__doc__, lambda topic, since, _args: fetch(since, topic.bluesky, topic.bluesky_domain), TABLE)
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except FetchError as e:
-        sys.exit(str(e))
-    except KeyboardInterrupt:
-        sys.exit(130)
+    main()

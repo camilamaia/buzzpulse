@@ -13,13 +13,14 @@ Primary sources:
 
 ## Version gate for this repo
 
-`monitor.py` requires Python 3.12 or newer. That gives:
+The `buzzpulse` package requires Python 3.12 or newer (`requires-python` in
+`pyproject.toml`). That gives:
 
 | Feature | PEP | Needs |
 | --- | --- | --- |
 | `list[str]`, `dict[str, int]`, `tuple[int, ...]` | 585 | 3.9, available |
-| `X \| None` in annotations and at runtime (`isinstance` included) | 604 | 3.10, available |
-| `match` statement | 634 | 3.10, available |
+| `X \| None` in annotations and at runtime (`isinstance` included) | 604 | 3.10, available; the code still writes `isinstance(x, (A, B))` |
+| `match` statement | 634 | 3.10, available but unused so far |
 | `typing.Self`, `ExceptionGroup` | 673, 654 | 3.11, available |
 | `class Foo[T]:` and `type X = ...` syntax | 695 | 3.12, available |
 | `datetime.UTC` | | 3.11, used instead of `timezone.utc` |
