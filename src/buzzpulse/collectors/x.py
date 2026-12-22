@@ -1,13 +1,12 @@
-#!/usr/bin/env python3
 """Mentions on X, recent search, pay-per-use.
 
-monitor.py calls scan() every --x-interval seconds and keeps the since_id in the
+The monitor calls scan() every --x-interval seconds and keeps the since_id in the
 spreadsheet. On its own, the command line only counts:
 
-  python3 collectors/x.py count                   # how many posts the topic's query has per day (US$ 0.005 per call)
-  python3 collectors/x.py --topic other count     # same, for another topic of TOPICS
+  uv run -m buzzpulse.collectors.x count                   # how many posts the topic's query has per day (US$ 0.005 per call)
+  uv run -m buzzpulse.collectors.x --topic other count     # same, for another topic of TOPICS
 
-X_BEARER_TOKEN comes from the environment or from the .env at the repo root. Stdlib only.
+X_BEARER_TOKEN comes from the environment or from the .env in the current directory.
 """
 
 from __future__ import annotations
@@ -21,19 +20,19 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
+
+from buzzpulse.collectors.http import TIMEOUT
+from buzzpulse.errors import FetchError
+from buzzpulse.topics import cli_topic
+
+__all__ = ["API", "RECENT", "cmd_count", "get", "main", "scan", "token", "utc_iso"]
 
 API = "https://api.x.com/2"
-ROOT = Path(__file__).resolve().parent.parent
 RECENT = timedelta(days=7) - timedelta(minutes=5)  # the recent search and counts reach back 7 days at most
 
 
-class FetchError(Exception):
-    """No token, or the API returned an error and the retries ran out."""
-
-
 def token() -> str:
-    """App bearer token, from the environment (monitor.py and the command lines load the .env)."""
+    """App bearer token, from the environment (the monitor and the command lines load the .env)."""
     t = os.environ.get("X_BEARER_TOKEN")
     if not t:
         raise FetchError("set X_BEARER_TOKEN (Keys and tokens of the app, in the X developer console)")
@@ -46,7 +45,7 @@ def get(path: str, params: dict) -> dict:
     req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token()}"})
     for attempt in range(3):
         try:
-            with urllib.request.urlopen(req, timeout=30) as r:
+            with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
                 return json.load(r)
         except urllib.error.HTTPError as e:
             body = e.read().decode(errors="replace")
@@ -60,17 +59,6 @@ def get(path: str, params: dict) -> dict:
                 continue
             raise FetchError(f"HTTP {e.code} at {path}: {body[:300]}") from e
     raise FetchError(f"gave up on {path} after 3 attempts")
-
-
-def cmd_count(args: argparse.Namespace) -> None:
-    """How many posts the topic's query has per day since its X start time (default: the last 7 days), and the cost estimate."""
-    start = args.topic.x_start or utc_iso(datetime.now(timezone.utc) - RECENT)
-    data = get("/tweets/counts/recent", {"query": args.topic.x, "granularity": "day", "start_time": start})
-    total = 0
-    for row in data.get("data", []):
-        print(f"{row['start'][:10]}  {row['tweet_count']:>6}")
-        total += row["tweet_count"]
-    print(f"total       {total:>6}   (~US$ {total * 0.005:.2f} in posts, plus profiles)")
 
 
 def utc_iso(dt: datetime) -> str:
@@ -139,23 +127,31 @@ def scan(query: str, since_id: str | None, start_time: str | None = None) -> tup
     return new, newest
 
 
+def cmd_count(args: argparse.Namespace) -> None:
+    """How many posts the topic's query has per day since its X start time (default: the last 7 days), and the cost estimate."""
+    start = args.topic.x_start or utc_iso(datetime.now(timezone.utc) - RECENT)
+    data = get("/tweets/counts/recent", {"query": args.topic.x, "granularity": "day", "start_time": start})
+    total = 0
+    for row in data.get("data", []):
+        print(f"{row['start'][:10]}  {row['tweet_count']:>6}")
+        total += row["tweet_count"]
+    print(f"total       {total:>6}   (~US$ {total * 0.005:.2f} in posts, plus profiles)")
+
+
 def main() -> None:
     """Command line: count, for one topic of TOPICS."""
-    sys.path.insert(0, str(ROOT))
-    from topics import cli_topic  # noqa: E402  (only the command line needs it; monitor.py passes the topic itself)
-
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--topic", help="whose query and files (default: the first topic of TOPICS)")
     ap.add_argument("cmd", choices=["count"])
     args = ap.parse_args()
     args.topic = cli_topic(args.topic)
-    cmd_count(args)
-
-
-if __name__ == "__main__":
     try:
-        main()
+        cmd_count(args)
     except FetchError as e:
         sys.exit(str(e))
     except KeyboardInterrupt:
         sys.exit(130)
+
+
+if __name__ == "__main__":
+    main()

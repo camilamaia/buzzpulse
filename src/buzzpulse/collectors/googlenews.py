@@ -1,43 +1,41 @@
 """News collector through the Google News search RSS (no key).
 
 There is no engagement or follower count; reach comes from the outlet. The record
-carries the outlet name in author and its domain in handle, to weight later.
+carries the outlet name in author and its domain in handle, to weight later. Google
+links through a redirect, not to the article: resolve_url() turns one into the
+other, which the Slack sink does when a mention is sent.
 
 Usage:
-    python3 collectors/googlenews.py                      # last 7 days, table
-    python3 collectors/googlenews.py --since 2026-12-06   # from a date
-    python3 collectors/googlenews.py --json out.json      # also write JSON
+    uv run -m buzzpulse.collectors.googlenews                      # last 7 days, table
+    uv run -m buzzpulse.collectors.googlenews --since 2026-12-06   # from a date
+    uv run -m buzzpulse.collectors.googlenews --json out.json      # also write JSON
 """
 
 from __future__ import annotations
 
-import argparse
+import base64
 import json
-import os
 import re
 import sys
-import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from collections.abc import Sequence
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
-from pathlib import Path
-from xml.parsers import expat as pyexpat
+
+from buzzpulse.collectors import cli
+from buzzpulse.collectors.http import TIMEOUT
+from buzzpulse.collectors.rss import fetch_items
+from buzzpulse.collectors.text import one_line
+from buzzpulse.env import env_list
+
+__all__ = ["DEFAULT_EDITIONS", "RSS", "TABLE", "editions", "feed", "fetch", "main", "normalize", "resolve_url"]
 
 RSS = "https://news.google.com/rss/search"
-USER_AGENT = "buzzpulse/0.1"
-MAX_FEED_BYTES = 5_000_000  # a search feed is tens of KB; anything above this is an anomaly
 # Google News editions, from GOOGLE_NEWS_EDITIONS: each one indexes different outlets.
 # An entry is hl (en-US: gl US, ceid US:en) or hl/gl/ceid when the derived values are not right.
 DEFAULT_EDITIONS = ("en-US",)
-
-
-def env_list(name: str, default: tuple[str, ...]) -> tuple[str, ...]:
-    """Read a comma-separated variable as a tuple, blanks dropped; `default` when unset or empty."""
-    items = tuple(s.strip() for s in os.environ.get(name, "").split(",") if s.strip())
-    return items or default
 
 
 def editions() -> tuple[tuple[str, str, str], ...]:
@@ -54,41 +52,9 @@ def editions() -> tuple[tuple[str, str, str], ...]:
     return tuple(out)
 
 
-class FetchError(Exception):
-    """The feed returned an error or was malformed."""
-
-
-def parse_xml(data: bytes) -> ET.Element:
-    """Parse the feed while refusing DOCTYPE and entity declarations.
-
-    The expat shipped with the macOS Python (2.2.8) predates 2.4.1 and blows up on
-    nested entities ("billion laughs"). Legitimate RSS declares none, so an expat
-    pass that aborts at the DOCTYPE guarantees the real parse never sees an entity.
-    """
-
-    def forbid(*_args: object) -> None:
-        raise FetchError("feed with a DOCTYPE or entity declaration, refused")
-
-    check = pyexpat.ParserCreate()
-    check.StartDoctypeDeclHandler = forbid
-    check.EntityDeclHandler = forbid
-    try:
-        check.Parse(data, True)
-        return ET.fromstring(data)
-    except (pyexpat.ExpatError, ET.ParseError) as e:
-        raise FetchError(f"invalid XML: {e}") from e
-
-
 def feed(query: str, hl: str, gl: str, ceid: str) -> list[ET.Element]:
     """Items of the search RSS for one query in one edition."""
-    url = f"{RSS}?{urllib.parse.urlencode({'q': query, 'hl': hl, 'gl': gl, 'ceid': ceid})}"
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            root = parse_xml(resp.read(MAX_FEED_BYTES))
-    except urllib.error.HTTPError as e:
-        raise FetchError(f"HTTP {e.code} at {url}: {e.read()[:300]!r}") from e
-    return root.findall("./channel/item")
+    return fetch_items(f"{RSS}?{urllib.parse.urlencode({'q': query, 'hl': hl, 'gl': gl, 'ceid': ceid})}")
 
 
 def normalize(item: ET.Element, edition: str, pattern: re.Pattern) -> dict:
@@ -135,45 +101,81 @@ def fetch(since: datetime, queries: Sequence[str], relevant: re.Pattern, pattern
     return list(seen.values())
 
 
-def one_line(text: str, limit: int) -> str:
-    """Text for the table: no control characters (newlines included) and no pipes."""
-    return re.sub(r"[\x00-\x1f\x7f]+", " ", text).replace("|", "\\|")[:limit]
+# ---------- from the redirect link to the article link ----------
+
+REDIRECT = re.compile(r"https?://news\.google\.com/rss/articles/([^/?#]+)")
+RESOLVED: dict[str, str] = {}  # redirect link -> direct link, for this process
+BROWSER_UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 Chrome/120 Safari/537.36"}
+
+
+def _http(url: str, data: bytes | None = None, headers: dict | None = None) -> str:
+    req = urllib.request.Request(url, data=data, headers={**BROWSER_UA, **(headers or {})})
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+        return resp.read().decode("utf-8", "replace")
+
+
+def _from_b64(gn_id: str) -> str | None:
+    """Old ids carry the URL in base64; new ones do not."""
+    try:
+        raw = base64.urlsafe_b64decode(gn_id + "=" * (-len(gn_id) % 4))
+    except ValueError:  # binascii.Error is a ValueError
+        return None
+    m = re.search(rb"(https?://[!#-~]+)", raw)  # printable ASCII only: the id puts protobuf bytes right after the URL
+    return m.group(1).decode() if m else None
+
+
+def _from_batch(gn_id: str) -> str | None:
+    """The same call the Google News page makes to redirect (batchexecute)."""
+    page = _http(f"https://news.google.com/rss/articles/{gn_id}?oc=5")
+    sg = re.search(r'data-n-a-sg="([^"]+)"', page)
+    ts = re.search(r'data-n-a-ts="([^"]+)"', page)
+    if not (sg and ts):
+        return None
+    inner = json.dumps([
+        "garturlreq",
+        [["en-US", "US", ["FINANCE_TOP_INDICES", "WEB_TEST_1_0_0"], None, None, 1, 1, "US:en", None, 180,
+          None, None, None, None, None, 0, None, None, [1608992183, 723341000]],
+         "en-US", "US", 1, [2, 3, 4, 8], 1, 0, "655000234", 0, 0, None, 0],
+        gn_id, int(ts.group(1)), sg.group(1),
+    ])
+    body = urllib.parse.urlencode({"f.req": json.dumps([[["Fbv4je", inner, None, "generic"]]])}).encode()
+    resp = _http("https://news.google.com/_/DotsSplashUi/data/batchexecute", data=body,
+                 headers={"Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"})
+    m = re.search(r'garturlres\\?",\\?"(https?://[^"\\]+)', resp)
+    return m.group(1) if m else None
+
+
+def resolve_url(url: str) -> str:
+    """Replace a Google News redirect link with the direct link, cached in RESOLVED; any other link comes back as is."""
+    m = REDIRECT.match(url)
+    if not m:
+        return url
+    if url not in RESOLVED:
+        gn_id = m.group(1)
+        direct = _from_b64(gn_id)
+        if not direct:
+            try:
+                direct = _from_batch(gn_id)
+            except (OSError, ValueError) as e:  # network (HTTPError, URLError, timeout) or unexpected response
+                print(f"google news: could not resolve {gn_id[:24]}…: {e}", file=sys.stderr)
+        RESOLVED[url] = direct or url  # unresolved keeps the redirect; retried next time
+        if not direct:
+            return url
+    return RESOLVED[url]
+
+
+TABLE = cli.Table(
+    noun="articles",
+    columns=("Outlet", "Domain", "Date", "Title", "Link"),
+    cells=lambda m: (m["author"], m["handle"], m["posted_at"][:10], one_line(m["text"], 100), m["url"]),
+    sort_key=lambda m: m["posted_at"],
+)
 
 
 def main() -> None:
     """Command line: print the table and, with --json, write the records."""
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from topics import cli_topic  # noqa: E402  (the terms come from the environment; see topics.py)
-
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--since", help="earliest date, YYYY-MM-DD (default: 7 days ago)")
-    ap.add_argument("--topic", help="topic of TOPICS whose terms to search (default: the first)")
-    ap.add_argument("--json", help="write the normalized records to this file")
-    args = ap.parse_args()
-    topic = cli_topic(args.topic)
-
-    since = (
-        datetime.fromisoformat(args.since).replace(tzinfo=timezone.utc)
-        if args.since
-        else datetime.now(timezone.utc) - timedelta(days=7)
-    )
-    mentions = fetch(since, topic.news, topic.headline, topic.pattern)
-    mentions.sort(key=lambda m: m["posted_at"], reverse=True)
-
-    if args.json:
-        Path(args.json).write_text(json.dumps(mentions, ensure_ascii=False, indent=2))
-
-    print(f"{len(mentions)} articles since {since.date()}\n")
-    print("| Outlet | Domain | Date | Title | Link |")
-    print("| --- | --- | --- | --- | --- |")
-    for m in mentions:
-        print(f"| {m['author']} | {m['handle']} | {m['posted_at'][:10]} | {one_line(m['text'], 100)} | {m['url']} |")
+    cli.run(__doc__, lambda topic, since, _args: fetch(since, topic.news, topic.headline, topic.pattern), TABLE)
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except FetchError as e:
-        sys.exit(str(e))
-    except KeyboardInterrupt:
-        sys.exit(130)
+    main()

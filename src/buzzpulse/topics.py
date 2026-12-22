@@ -1,4 +1,4 @@
-"""The topics the monitor follows, read from the environment (or the .env at the repo root).
+"""The topics the monitor follows, read from the environment (or the .env in the current directory).
 
 A topic is a named set of search terms with its filters and destinations: a brand, a
 product, a competitor, a person, an event. Nothing about a topic lives in the code.
@@ -41,37 +41,14 @@ import os
 import re
 import sys
 from dataclasses import dataclass
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+from buzzpulse.env import env_list, load_dotenv
+from buzzpulse.errors import ConfigError
+
+__all__ = ["NAME", "UNNAMED", "Topic", "cli_topic", "load_topics", "prefix_of"]
+
 NAME = re.compile(r"[a-z0-9][a-z0-9_-]*\Z")  # a topic name: the base of its variables and the label in the log
 UNNAMED = "mentions"  # the name of the single topic read from the unprefixed variables
-
-
-class ConfigError(Exception):
-    """A variable is missing or does not parse."""
-
-
-def load_dotenv(path: Path = ROOT / ".env") -> None:
-    """Load the .env into the environment without overriding variables already set."""
-    if not path.exists():
-        return
-    for line in path.read_text().splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, value = line.split("=", 1)
-        value = value.strip()
-        if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"" and value[0] not in value[1:-1]:
-            value = value[1:-1]  # one quoted value; a list of quoted terms keeps every quote
-        os.environ.setdefault(key.strip(), value)
-
-
-def env_list(name: str, default: tuple[str, ...] = ()) -> tuple[str, ...]:
-    """Read a comma-separated variable as a tuple, blanks dropped; `default` when unset or empty."""
-    raw = os.environ.get(name, "")
-    items = tuple(s.strip() for s in raw.split(",") if s.strip())
-    return items or default
 
 
 def _regex(raw: str | None) -> re.Pattern | None:

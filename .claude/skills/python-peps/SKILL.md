@@ -61,10 +61,14 @@ When a formatter or linter is available, run it instead of formatting by hand:
 
 ## Repo-specific notes
 
-- `monitor.py` declares its dependencies with a PEP 723 inline script metadata block
-  (`# /// script`) and targets Python 3.9 or newer. Keep that block the single source of
-  truth for its dependencies, and do not use syntax newer than 3.9 (no `match`
-  statement, no `X | Y` at runtime, no `ExceptionGroup`).
-- Module-level code that must run before imports (such as `truststore.inject_into_ssl()`)
-  marks the following imports with `# noqa: E402`, which PEP 8 allows when the order is
-  forced.
+- The code is the `buzzpulse` package under `src/`, declared in `pyproject.toml`, which
+  is the single source of truth for the dependencies (`uv.lock` pins them) and for the
+  Python floor, 3.10. Do not use syntax newer than 3.10 (no `ExceptionGroup` or
+  `except*`, no PEP 695 `type` statement or `class C[T]`).
+- Imports between modules are absolute (`from buzzpulse.topics import cli_topic`) and
+  nothing edits `sys.path`. A collector runs with `uv run -m buzzpulse.collectors.<source>`
+  and the monitor with `uv run buzzpulse`.
+- `truststore.inject_into_ssl()` runs at the start of `main()` in `cli.py`, not at
+  import time, so the import block stays in PEP 8 order with no `# noqa: E402`.
+- Every module names its public interface in `__all__`, and one module holds one
+  concept (see the `python-project-structure` and `python-design-patterns` skills).
