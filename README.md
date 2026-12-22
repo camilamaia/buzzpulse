@@ -392,7 +392,7 @@ sheets.py               Google Sheets through a service account: tabs, reads, wr
 collectors/             one module per source, each runs on its own and exposes fetch(since, ...)
 sinks/slack.py          the Slack messages and their sending
 .github/workflows/      the scheduled run on GitHub Actions and the Scorecard analysis
-.claude/skills/         review skills: openssf-security and python-peps
+.claude/skills/         review skills: openssf-security, python-peps and conventional-commit
 ```
 
 ## Security
