@@ -1,5 +1,7 @@
 # buzzpulse
 
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/camilamaia/buzzpulse/badge)](https://scorecard.dev/viewer/?uri=github.com/camilamaia/buzzpulse)
+
 Monitor of mentions of a topic across social networks, forums and the press. A topic is
 a set of search terms with its filters and destinations: a brand, a product, a
 competitor, a person, an event. You put the terms in the `.env`; the monitor collects
@@ -389,7 +391,7 @@ topics.py               reads the topics from the environment: terms, patterns, 
 sheets.py               Google Sheets through a service account: tabs, reads, writes
 collectors/             one module per source, each runs on its own and exposes fetch(since, ...)
 sinks/slack.py          the Slack messages and their sending
-.github/workflows/      the scheduled run on GitHub Actions
+.github/workflows/      the scheduled run on GitHub Actions and the Scorecard analysis
 .claude/skills/         review skills: openssf-security and python-peps
 ```
 
@@ -415,6 +417,11 @@ What that means here:
 - Exceptions are specific (`FetchError`, `SlackError`, `ConfigError`) and never pass
   silently: a collector that is down goes to stderr and does not end the run.
 - JSON and XML only; no `pickle`, `eval` or subprocess.
+- The repository itself is checked by the
+  [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/camilamaia/buzzpulse)
+  (`.github/workflows/scorecard.yml`), once a week and on every push to `main`. It
+  publishes the score behind the badge at the top and sends the report to the
+  Security tab.
 
 The skills in `.claude/skills/` guide code review against those rules and against
 PEPs 8, 20, 257 and 484. To check the style without installing anything in the
