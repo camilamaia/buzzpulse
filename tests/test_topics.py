@@ -89,3 +89,9 @@ def test_cli_topic_picks_by_name(two_topics):
 def test_cli_topic_exits_on_an_unknown_name(two_topics):
     with pytest.raises(SystemExit):
         cli_topic("zzz")
+
+
+def test_cli_topic_exits_on_a_bad_configuration(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit, match="configuration: TERMS is not set"):
+        cli_topic(None)

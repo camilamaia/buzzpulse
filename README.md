@@ -266,15 +266,16 @@ uv run -m buzzpulse.collectors.x count      # how many posts the query has per d
 uv run -m buzzpulse.collectors.x --topic globex count   # same, with the other topic's query
 ```
 
-The tests cover the layers that need no network: the configuration, the clock, the rows,
-the merge, the tab, the delivery, the log and state tabs, the messages, the feeds, the
-retry of the HTTP layer and the two command lines. The spreadsheet and Slack are fakes
-(`tests/fakes.py`) that record what the monitor did, and the clock is frozen where a time
-is written. The dependency group `dev` holds pytest, pytest-cov and freezegun:
+The tests run without the network: every collector, the Sheets client and the Slack
+sender are tested with `urlopen` or the JSON GET replaced by mocks that answer what the
+API would, including the retries, the waits and the errors. The run's own steps use
+fakes of the spreadsheet and of Slack (`tests/fakes.py`) that record what the monitor
+did, and the clock is frozen where a time is written. The dependency group `dev` holds
+pytest, pytest-cov and freezegun:
 
 ```sh
 uv run pytest           # the suite
-uv run pytest --cov     # with the coverage report; under 70% it fails, as in CI
+uv run pytest --cov     # with the coverage report; under 95% it fails, as in CI
 ```
 
 The `Tests` workflow runs the suite with coverage on every push to main and every pull
@@ -422,7 +423,7 @@ src/buzzpulse/          the package, one concept per module
   collectors/           one module per source, each runs on its own and exposes fetch(since, ...);
                         http.py, rss.py, text.py and cli.py are what they share
   sinks/                slack.py sends; slack_messages.py writes the messages
-tests/                  pytest, for the layers that need no network: uv run pytest;
+tests/                  pytest, one module per module of the package, without the network: uv run pytest;
                         fakes.py the spreadsheet and Slack in memory, conftest.py the fixtures
 .github/workflows/      the scheduled run on GitHub Actions, the tests and the Scorecard analysis
 .claude/skills/         review skills: openssf-security, python-peps, python-project-structure,

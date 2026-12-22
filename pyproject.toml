@@ -31,7 +31,7 @@ source = ["buzzpulse"]
 branch = true
 
 [tool.coverage.report]
-fail_under = 70 # the collectors' fetches, the Sheets and Slack clients need the network and stay untested
+fail_under = 95 # what is left is the last raise after a retry loop and the like
 show_missing = true
 skip_covered = true
 exclude_also = ["if __name__ == .__main__.:"]

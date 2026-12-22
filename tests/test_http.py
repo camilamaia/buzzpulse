@@ -97,3 +97,9 @@ def test_get_json_rejects_a_body_that_is_not_json(urlopen):
     urlopen.return_value = response(b"<html>")
     with pytest.raises(FetchError, match="Expecting value"):
         get_json(URL)
+
+
+def test_get_json_with_no_attempts_fails_without_a_request(urlopen):
+    with pytest.raises(FetchError, match="failed after 0 attempts"):
+        get_json(URL, attempts=0)
+    urlopen.assert_not_called()

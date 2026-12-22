@@ -85,6 +85,7 @@ def test_format_for(webhook, fmt):
         pytest.param({"source": "discourse", "url": "https://meta.discourse.org/t/x"}, "meta.discourse.org", id="discourse-by-its-forum"),
         pytest.param({"source": "", "url": "https://www.lowendtalk.com/d/1"}, "LowEndTalk", id="no-source-by-its-domain"),
         pytest.param({"source": "Telegram"}, "Telegram", id="an-unknown-source-as-is"),
+        pytest.param({"source": "telegram"}, "Telegram", id="an-unknown-source-in-lower-case-gets-a-capital"),
         pytest.param({"source": "", "url": ""}, "?", id="nothing"),
     ],
 )

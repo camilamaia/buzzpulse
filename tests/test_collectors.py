@@ -1,20 +1,21 @@
-"""The collectors' shared pieces, and what each one does with a document, without the network."""
+"""The pieces the collectors share: the guarded RSS fetch and parse, and the text helpers."""
 
 from __future__ import annotations
 
-import re
+import argparse
+import contextlib
+import io
+import urllib.error
+from unittest.mock import Mock
 
 import pytest
 
-from buzzpulse.collectors import bingnews, googlenews, mastodon
-from buzzpulse.collectors.rss import parse_xml
+from buzzpulse.collectors import bingnews, bluesky, cli, discourse, googlenews, hackernews, mastodon, rss
+from buzzpulse.collectors.rss import MAX_FEED_BYTES, fetch_items, parse_xml
 from buzzpulse.collectors.text import one_line, strip_html
 from buzzpulse.errors import FetchError
 
-RSS_DOC = b"""<?xml version="1.0"?><rss><channel><item>
-<title>Acme raises - Example</title><link>https://news.google.com/rss/articles/abc</link><guid>g1</guid>
-<pubDate>Mon, 22 Dec 2026 10:00:00 GMT</pubDate><source url="https://www.example.com">Example</source>
-</item></channel></rss>"""
+FEED = b"<rss><channel><item><title>a</title></item><item><title>b</title></item></channel></rss>"
 
 
 @pytest.mark.parametrize(
@@ -29,53 +30,34 @@ def test_parse_xml_refuses_what_it_cannot_trust(doc, message):
         parse_xml(doc)
 
 
-def test_googlenews_normalize_strips_the_outlet_suffix_and_reads_the_source():
-    item = parse_xml(RSS_DOC).find("./channel/item")
-    m = googlenews.normalize(item, "US:en", re.compile("acme", re.I))
-    assert (m["text"], m["author"], m["handle"]) == ("Acme raises", "Example", "example.com")
-    assert m["posted_at"] == "2026-12-22T10:00:00+00:00"
-    assert m["extra"] == {"edition": "US:en", "guid": "g1", "topic_in_title": True}
+@pytest.fixture
+def urlopen(monkeypatch) -> Mock:
+    mock = Mock()
+    monkeypatch.setattr(rss.urllib.request, "urlopen", mock)
+    return mock
 
 
-def test_googlenews_editions_default_to_the_us():
-    assert googlenews.editions() == (("en-US", "US", "US:en"),)
+def test_fetch_items_reads_the_feed_with_the_size_cap(urlopen):
+    body = Mock(wraps=io.BytesIO(FEED))
+    urlopen.return_value = contextlib.nullcontext(body)
+    items = fetch_items("https://feeds.example/search?q=acme")
+    assert [i.findtext("title") for i in items] == ["a", "b"]
+    body.read.assert_called_once_with(MAX_FEED_BYTES)
+    (req,) = urlopen.call_args.args
+    assert req.full_url == "https://feeds.example/search?q=acme"
+    assert req.get_header("User-agent").startswith("buzzpulse/")
 
 
-def test_googlenews_editions_read_the_variable_and_complete_a_bare_language(monkeypatch):
-    monkeypatch.setenv("GOOGLE_NEWS_EDITIONS", "pt-BR/BR/BR:pt-419, de")
-    assert googlenews.editions() == (("pt-BR", "BR", "BR:pt-419"), ("de", "DE", "DE:de"))
+def test_fetch_items_turns_an_http_error_into_a_fetch_error(urlopen):
+    urlopen.side_effect = urllib.error.HTTPError("https://feeds.example/x", 503, "nope", {}, io.BytesIO(b"busy"))  # type: ignore[arg-type]
+    with pytest.raises(FetchError, match=r"HTTP 503 at https://feeds.example/x: b'busy'"):
+        fetch_items("https://feeds.example/x")
 
 
-def test_googlenews_resolve_url_decodes_an_old_style_id(news_link):
-    redirect, direct = news_link
-    assert googlenews.resolve_url(redirect) == direct
-
-
-def test_googlenews_resolve_url_leaves_other_links():
-    assert googlenews.resolve_url("https://example.com/x") == "https://example.com/x"
-
-
-@pytest.mark.parametrize(
-    ("link", "real"),
-    [
-        pytest.param("https://www.bing.com/news/apiclick.aspx?ref=x&url=https%3A%2F%2Fexample.com%2Fa&c=1", "https://example.com/a", id="click-link"),
-        pytest.param("https://example.com/b", "https://example.com/b", id="direct-link"),
-    ],
-)
-def test_bingnews_real_url_unwraps_the_click_link(link, real):
-    assert bingnews.real_url(link) == real
-
-
-def test_mastodon_normalize_keeps_paragraphs_and_completes_the_handle():
-    status = {
-        "account": {"acct": "ann", "url": "https://fosstodon.org/@ann", "username": "ann", "display_name": "", "followers_count": 7},
-        "url": "https://fosstodon.org/@ann/1", "content": "<p>a &amp; b</p><p>c<br>d</p>", "created_at": "2026-12-22T10:00:00.000Z",
-        "favourites_count": 1, "reblogs_count": 2, "replies_count": 3, "tags": [{"name": "acme"}], "language": "en",
-    }
-    m = mastodon.normalize(status)
-    assert (m["handle"], m["author"], m["author_followers"]) == ("@ann@fosstodon.org", "ann", 7)
-    assert m["text"] == "a & b\n\nc\nd"
-    assert (m["likes"], m["reposts"], m["comments"], m["extra"]["tags"]) == (1, 2, 3, ["acme"])
+def test_fetch_items_turns_a_network_failure_into_a_fetch_error(urlopen):
+    urlopen.side_effect = urllib.error.URLError("no route")
+    with pytest.raises(FetchError, match="https://feeds.example/x: no route"):
+        fetch_items("https://feeds.example/x")
 
 
 def test_one_line_joins_lines_escapes_pipes_drops_controls_and_cuts():
@@ -91,3 +73,28 @@ def test_one_line_joins_lines_escapes_pipes_drops_controls_and_cuts():
 )
 def test_strip_html(html, sep, text):
     assert strip_html(html, sep=sep) == text
+
+
+@pytest.mark.parametrize(
+    ("module", "arguments"),
+    [
+        pytest.param(bluesky, lambda t: (t.bluesky, t.bluesky_domain), id="bluesky"),
+        pytest.param(hackernews, lambda t: (t.hackernews, t.pattern), id="hackernews"),
+        pytest.param(googlenews, lambda t: (t.news, t.headline, t.pattern), id="googlenews"),
+        pytest.param(bingnews, lambda t: (t.news, t.headline, t.pattern), id="bingnews"),
+        pytest.param(mastodon, lambda t: (t.mastodon, t.pattern), id="mastodon"),
+        pytest.param(discourse, lambda t: (t.discourse, t.pattern, []), id="discourse"),
+    ],
+)
+def test_each_collectors_command_fetches_with_the_topics_terms(monkeypatch, topic, module, arguments):
+    """main() hands cli.run a fetch bound to the topic's own terms and patterns, and the module's table."""
+    runs = Mock()
+    monkeypatch.setattr(cli, "run", runs)
+    fetches = Mock(return_value=[])
+    monkeypatch.setattr(module, "fetch", fetches)
+    module.main()
+    _doc, fetch, table = runs.call_args.args[:3]
+    assert table is module.TABLE
+    since = object()
+    fetch(topic, since, argparse.Namespace(forum=None))
+    assert fetches.call_args.args == (since, *arguments(topic))

@@ -74,3 +74,14 @@ def test_run_exits_with_the_fetch_error(command):
 
     with pytest.raises(SystemExit, match="HTTP 503"):
         run(None, down, TABLE)
+
+
+def test_run_exits_130_on_ctrl_c(command):
+    command()
+
+    def interrupted(topic, since, args):
+        raise KeyboardInterrupt
+
+    with pytest.raises(SystemExit) as exc_info:
+        run(None, interrupted, TABLE)
+    assert exc_info.value.code == 130
