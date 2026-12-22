@@ -1,6 +1,6 @@
 ---
 name: openssf-security
-description: Apply the OpenSSF (Open Source Security Foundation) secure coding rules for Python and the OpenSSF Concise Guide for Developing More Secure Software. Use when writing, reviewing, or refactoring Python code in this repo (collectors, sinks, monitor.py), when handling secrets, network calls, subprocess, logging, file or archive handling, deserialization, or randomness, and when asked about the project's security posture, dependencies, or release hygiene.
+description: Apply the OpenSSF (Open Source Security Foundation) secure coding rules for Python and the OpenSSF Concise Guide for Developing More Secure Software. Use when writing, reviewing, or refactoring Python code in this repo (collectors, sinks, monitor.py), when handling secrets, network calls, subprocess, logging, file or archive handling, deserialization, or randomness, when writing or changing a GitHub Actions workflow in .github/workflows (action pinning, token permissions), and when asked about the project's security posture, dependencies, or release hygiene.
 ---
 
 # OpenSSF security
@@ -55,6 +55,45 @@ Run through this list before finishing. Each item names the rule to read for det
     <https://best.openssf.org/Correctly-Using-Regular-Expressions>
 12. **Downloaded code is verified before it runs** (pyscg-0056). Dependencies are pinned
     and come from the expected registry.
+
+## When writing or changing a GitHub Actions workflow
+
+Two rules, with no exception, for every file in `.github/workflows/`. Confirmed by the
+owner on 2026-12-22.
+
+1. **Every action is pinned to a full commit hash, never a tag or a branch.** Tags
+   move; a hash does not (OpenSSF guide, item 15, and the Scorecard `Pinned-Dependencies`
+   check). Write the version as a trailing comment so a reader and Dependabot know what
+   the hash is:
+
+   ```yaml
+   - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+   ```
+
+   To find the hash of a release tag, resolve the tag through the API, dereferencing an
+   annotated tag to its commit, and use the result as is. Do not copy a hash from
+   memory or from another project. Never `@main`, `@v7`, or `@v7.0.1` alone:
+
+   ```sh
+   gh api repos/<owner>/<repo>/git/ref/tags/<tag> --jq '[.object.type,.object.sha]|join(" ")'
+   # if the type is "tag": gh api repos/<owner>/<repo>/git/tags/<sha> --jq .object.sha
+   ```
+
+   `.github/dependabot.yml` covers `github-actions` in `/`, so a new workflow is kept
+   current without any change there.
+
+2. **The token gets the minimum permission, and only where it is used.** `permissions: {}`
+   at the workflow level, always, and an explicit map on each job with only what its
+   steps need (Scorecard `Token-Permissions` check). Never `write-all`, `read-all`, or a
+   missing `permissions` key. A job that only runs code on a checkout gets
+   `contents: read`; a step that needs more (`security-events: write` to upload SARIF,
+   `id-token: write` to publish Scorecard results) gets a comment saying which step
+   needs it. The checkout does not keep the token: `persist-credentials: false`.
+
+Also, as in the existing workflows: a comment at the top of the file saying what the
+workflow does and what it reads, `timeout-minutes` on every job, secrets passed through
+`env` and never interpolated into `run:` scripts, and a `concurrency` group when two
+runs must not overlap. Models to copy: `monitor.yml` and `scorecard.yml`.
 
 ## When reviewing
 
