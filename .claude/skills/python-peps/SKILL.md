@@ -44,10 +44,10 @@ before writing the code, not after.
     triple double quotes, one-line summary in the imperative ("Return", not "Returns"),
     blank line, details. Everything in this repo is written in English: docstrings,
     comments, messages, help strings and documentation.
-11. **Type hints** on public function signatures (PEP 484). With
-    `from __future__ import annotations` (PEP 563), use `list[str]` and `X | None` in
-    annotations even on Python 3.9. At runtime on 3.9 (for example inside `isinstance`),
-    `X | Y` does not work; use `typing.Union` or a tuple of types there.
+11. **Type hints** on public function signatures (PEP 484): `list[str]`, `X | None`,
+    `collections.abc` for callables and sequences. The modules keep
+    `from __future__ import annotations` (PEP 563) so forward references need no quotes;
+    on Python 3.12 the same syntax also works at runtime.
 12. **Zen checks** (PEP 20) when choosing between designs: explicit over implicit, flat
     over nested, errors never pass silently, one obvious way, and "if the implementation
     is hard to explain, it's a bad idea".
@@ -62,9 +62,9 @@ When a formatter or linter is available, run it instead of formatting by hand:
 ## Repo-specific notes
 
 - `monitor.py` declares its dependencies with a PEP 723 inline script metadata block
-  (`# /// script`) and targets Python 3.9 or newer. Keep that block the single source of
-  truth for its dependencies, and do not use syntax newer than 3.9 (no `match`
-  statement, no `X | Y` at runtime, no `ExceptionGroup`).
+  (`# /// script`) and requires Python 3.12 or newer. Keep that block the single source
+  of truth for its dependencies and for the version gate, and do not use syntax newer
+  than 3.12 (no PEP 696 defaults for type parameters, no `copy.replace()`).
 - Module-level code that must run before imports (such as `truststore.inject_into_ssl()`)
   marks the following imports with `# noqa: E402`, which PEP 8 allows when the order is
   forced.

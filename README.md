@@ -191,11 +191,12 @@ SLACK_CHANNEL_ID=C0123456789
 Several topics: `TOPICS` names them, comma-separated, and each one reads the same
 variables with the prefix `TOPIC_<NAME>_`, where `<NAME>` is the name in upper case
 with anything that is not a letter or a digit replaced by `_` (`acme-eu` becomes
-`TOPIC_ACME_EU_`). Names use lower-case letters, digits, `-` and `_`. The unprefixed
-`X_START_TIME`, `SLACK_CHANNEL_ID`, `SLACK_WEBHOOK_URL` and `SLACK_CHANNEL_NAME` are the
-defaults shared by every topic; the default tab is `<Name> mentions`; the unprefixed
-`TERMS` and filters are ignored. `monitor.py` goes through the topics in order on every
-run. Two topics that share one Slack channel but have their own tabs:
+`TOPIC_ACME_EU_`). Names use lower-case letters, digits, `-` and `_`. Each topic has
+its own tab (default `<Name> mentions`) and its own Slack destination; two topics may
+name the same channel. A topic without its own `SLACK_CHANNEL_ID`, `SLACK_WEBHOOK_URL`,
+`SLACK_CHANNEL_NAME` or `X_START_TIME` uses the unprefixed one. The unprefixed `TERMS`
+and filters are ignored. `monitor.py` goes through the topics in order on every run.
+Two topics with their own tabs, posting to one channel:
 
 ```sh
 TOPICS=acme,globex
@@ -205,10 +206,13 @@ TOPIC_ACME_HEADLINE=\bacme\b
 TOPIC_ACME_EXCLUDE=acme\s+corporation
 TOPIC_ACME_DOMAIN=acme.io
 TOPIC_ACME_SHEET_TAB=All mentions
+TOPIC_ACME_SLACK_CHANNEL_ID=C0123456789
+TOPIC_ACME_SLACK_CHANNEL_NAME=#mentions
 TOPIC_GLOBEX_TERMS=globex
 TOPIC_GLOBEX_EXCLUDE=acme\s*\.?\s*io\b|acmeio|globex\s+festival
-SLACK_CHANNEL_ID=C0123456789
-SLACK_CHANNEL_NAME=#mentions
+TOPIC_GLOBEX_SLACK_CHANNEL_ID=C0123456789
+TOPIC_GLOBEX_SLACK_CHANNEL_NAME=#mentions
+SLACK_BOT_TOKEN=xoxb-...
 ```
 
 The exclude of `globex` names acme's terms: a post that names both topics is in the
@@ -217,7 +221,7 @@ when a pattern is added.
 
 ## Requirements
 
-- Python 3.9 or newer. The collectors and the Slack sink use the standard library only.
+- Python 3.12 or newer. The collectors and the Slack sink use the standard library only.
 - [uv](https://docs.astral.sh/uv/) for `monitor.py`, which declares its dependencies
   (`truststore` and `cryptography`, which signs the service account's token) in a
   PEP 723 block at the top of the file.
@@ -261,6 +265,8 @@ python3 collectors/x.py --topic globex count   # same, with the other topic's qu
 In Slack, accounts with 1000 followers or more get a standalone message (so they can
 have a thread); the rest goes grouped into one message per run. Everything is sent,
 except what the topic's exclude pattern drops; the threshold only changes the grouping.
+With several topics every message starts with the topic's name (`globex: 5 new
+mentions`), since topics may share a channel.
 
 ## Configuration
 
@@ -346,7 +352,10 @@ two repository secrets (*Settings > Secrets and variables > Actions*):
 
 The workflow writes `MONITOR_ENV` to `.env` and passes the key through the
 environment, so nothing about the topics or the credentials is in the repository.
-`concurrency` keeps two runs from overlapping. A scheduled run can start minutes late
+`concurrency` keeps two runs from overlapping. The job's token can only read the
+repository (`permissions: contents: read`, nothing at the workflow level), the
+checkout does not keep it, and the two actions are pinned to commit hashes, which
+`.github/dependabot.yml` keeps current with a weekly pull request. A scheduled run can start minutes late
 when GitHub is busy, and a repository with no commits for 60 days has its schedules
 disabled until someone touches it. In a public repository the workflow's output is
 public: it shows the topic names and the counts, never the mentions or the
@@ -412,7 +421,7 @@ PEPs 8, 20, 257 and 484. To check the style without installing anything in the
 repository:
 
 ```sh
-uvx ruff check . --select E,F,W,N,B,D,UP,BLE,S --ignore D203,D213,E501 --target-version py39
+uvx ruff check . --select E,F,W,N,B,D,UP,BLE,S --ignore D203,D213,E501 --target-version py312
 ```
 
 ## License

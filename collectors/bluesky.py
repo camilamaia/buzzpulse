@@ -21,7 +21,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Sequence
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 API = "https://api.bsky.app/xrpc"
@@ -170,9 +170,9 @@ def main() -> None:
     topic = cli_topic(args.topic)
 
     since = (
-        datetime.fromisoformat(args.since).replace(tzinfo=timezone.utc)
+        datetime.fromisoformat(args.since).replace(tzinfo=UTC)
         if args.since
-        else datetime.now(timezone.utc) - timedelta(days=7)
+        else datetime.now(UTC) - timedelta(days=7)
     )
     mentions = fetch(since, topic.bluesky, topic.bluesky_domain)
     mentions.sort(key=lambda m: (m["author_followers"], m["likes"]), reverse=True)

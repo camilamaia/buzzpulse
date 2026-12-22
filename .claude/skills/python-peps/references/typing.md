@@ -13,20 +13,21 @@ Primary sources:
 
 ## Version gate for this repo
 
-`monitor.py` requires Python 3.9 or newer. That gives:
+`monitor.py` requires Python 3.12 or newer. That gives:
 
 | Feature | PEP | Needs |
 | --- | --- | --- |
-| `list[str]`, `dict[str, int]`, `tuple[int, ...]` | 585 | 3.9 at runtime |
-| `X \| None` in annotations | 604 | 3.10 at runtime, or 3.9 with `from __future__ import annotations` |
-| `X \| Y` inside `isinstance` or at runtime | 604 | 3.10 only; on 3.9 use `isinstance(x, (A, B))` or `typing.Union` |
-| `typing.Self` | 673 | 3.11, or `typing_extensions` |
-| `match` statement | 634 | 3.10, not available |
-| `class Foo[T]:` syntax | 695 | 3.12, not available |
+| `list[str]`, `dict[str, int]`, `tuple[int, ...]` | 585 | 3.9, available |
+| `X \| None` in annotations and at runtime (`isinstance` included) | 604 | 3.10, available |
+| `match` statement | 634 | 3.10, available |
+| `typing.Self`, `ExceptionGroup` | 673, 654 | 3.11, available |
+| `class Foo[T]:` and `type X = ...` syntax | 695 | 3.12, available |
+| `datetime.UTC` | | 3.11, used instead of `timezone.utc` |
+| Defaults for type parameters | 696 | 3.13, not available |
 
-Every module that uses modern annotation syntax starts with
-`from __future__ import annotations` (PEP 563). It makes annotations strings, so they
-are never evaluated at runtime and forward references need no quotes.
+Every module still starts with `from __future__ import annotations` (PEP 563). It
+makes annotations strings, so they are never evaluated at runtime and forward
+references need no quotes.
 
 ## PEP 484 essentials
 

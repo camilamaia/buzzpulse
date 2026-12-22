@@ -21,7 +21,7 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from collections.abc import Sequence
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from xml.parsers import expat as pyexpat
@@ -98,7 +98,7 @@ def normalize(item: ET.Element, mkt: str, pattern: re.Pattern) -> dict:
     """Convert an RSS item into the collectors' normalized record."""
     url = real_url(item.findtext("link") or "")
     title = item.findtext("title") or ""
-    published = parsedate_to_datetime(item.findtext("pubDate")).astimezone(timezone.utc)
+    published = parsedate_to_datetime(item.findtext("pubDate")).astimezone(UTC)
     return {
         "source": "bingnews",
         "url": url,
@@ -152,9 +152,9 @@ def main() -> None:
     topic = cli_topic(args.topic)
 
     since = (
-        datetime.fromisoformat(args.since).replace(tzinfo=timezone.utc)
+        datetime.fromisoformat(args.since).replace(tzinfo=UTC)
         if args.since
-        else datetime.now(timezone.utc) - timedelta(days=7)
+        else datetime.now(UTC) - timedelta(days=7)
     )
     mentions = fetch(since, topic.news, topic.headline, topic.pattern)
     mentions.sort(key=lambda m: m["posted_at"], reverse=True)

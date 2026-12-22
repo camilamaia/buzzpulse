@@ -21,7 +21,7 @@ import sys
 import urllib.parse
 import urllib.request
 from collections.abc import Sequence
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 USER_AGENT = "buzzpulse/0.1"
@@ -136,9 +136,9 @@ def main() -> None:
     topic = cli_topic(args.topic)
 
     since = (
-        datetime.fromisoformat(args.since).replace(tzinfo=timezone.utc)
+        datetime.fromisoformat(args.since).replace(tzinfo=UTC)
         if args.since
-        else datetime.now(timezone.utc) - timedelta(days=7)
+        else datetime.now(UTC) - timedelta(days=7)
     )
     mentions = fetch(since, topic.discourse, topic.pattern, [*forums(), *(args.forum or [])])
     mentions.sort(key=lambda m: (m["views"] or 0, m["likes"]), reverse=True)
