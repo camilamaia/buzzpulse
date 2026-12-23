@@ -23,20 +23,31 @@ coverage badge in the README comes from.
 
 ## Style
 
+The lint rules live in `[tool.ruff]` of `pyproject.toml`: the `E`, `F`, `W`, `N`, `B`,
+`D`, `UP`, `BLE` and `S` rule sets at 100 columns, with `S310` and `S314` off for the
+reasons `[tool.bandit]` gives for the same checks, `assert` and docstrings not required
+in the tests, and `.claude` excluded so the skills keep quoting code as it is. The
+`Lint` workflow (`.github/workflows/lint.yml`) runs the rules and the format check on
+every push to main and every pull request, with the ruff that `uv.lock` pins in the
+`lint` dependency group. The same two checks, without installing anything in the
+repository:
+
+```sh
+uvx ruff check
+uvx ruff format --check
+```
+
+`uvx ruff format` rewrites the files; docstrings open with a verb, as PEP 257 asks.
+
 The skills in `.claude/skills/` guide code review against the
 [security rules](security.md), against PEPs 8, 20, 257 and 484, and against the
 project structure and design pattern guides (one concept per file, explicit
-`__all__`, single responsibility, no hidden state). To check the style without
-installing anything in the repository:
-
-```sh
-uvx ruff check src --select E,F,W,N,B,D,UP,BLE,S --ignore D203,D213,E501 --target-version py312
-```
+`__all__`, single responsibility, no hidden state).
 
 ## Layout
 
 ```
-pyproject.toml          the package: metadata, dependencies, the buzzpulse command, pytest and coverage
+pyproject.toml          the package: metadata, dependencies, the buzzpulse command, pytest, coverage, Bandit and ruff
 uv.lock                 the pinned dependencies uv installs
 src/buzzpulse/          the package, one concept per module
   cli.py                the command: arguments, configuration, the loop (python -m buzzpulse too)
@@ -59,7 +70,7 @@ src/buzzpulse/          the package, one concept per module
 tests/                  pytest, one module per module of the package, without the network: uv run pytest;
                         fakes.py the spreadsheet and Slack in memory, conftest.py the fixtures
 docs/                   this documentation
-.github/workflows/      the scheduled run on GitHub Actions, the tests and the Scorecard analysis
+.github/workflows/      the scheduled run on GitHub Actions, the tests, the lint, the Bandit scan and the Scorecard analysis
 .claude/skills/         review skills: openssf-security, python-peps, python-project-structure,
                         python-design-patterns, python-testing-patterns and conventional-commit
 ```

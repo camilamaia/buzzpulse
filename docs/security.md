@@ -20,6 +20,17 @@ What that means here:
 - Exceptions are specific (`FetchError`, `SlackError`, `ConfigError`) and never pass
   silently: a collector that is down goes to stderr and does not end the run.
 - JSON and XML only; no `pickle`, `eval` or subprocess.
+- [Bandit](https://bandit.readthedocs.io/) scans the package on every push to `main`,
+  every pull request and once a week (`.github/workflows/bandit.yml`): a finding fails
+  the job and the report goes to the Security tab. The three checks that are off, and
+  why, are in `[tool.bandit]` of `pyproject.toml`: `urlopen` only sees https URLs the
+  package builds or reads from its configuration, and the XML parser above refuses what
+  `defusedxml` would. The same scan locally:
+
+  ```sh
+  uv run --only-group security bandit -c pyproject.toml -r src
+  ```
+
 - The GitHub Actions workflows pin every action to a commit hash and give the job's
   token the least it needs (see [GitHub Actions](github-actions.md)).
 - The repository itself is checked by the
