@@ -1,7 +1,7 @@
 # One run of the monitor every 10 minutes. The configuration comes from two secrets:
 # MONITOR_ENV (the whole .env) and GOOGLE_SERVICE_ACCOUNT_JSON (the service account's key).
 # The actions are pinned to commits (Dependabot proposes the updates) and the job can only
-# read the repository.
+# read the repository. The schedule is in UTC, and GitHub may delay a run under load.
 name: Monitor
 
 on:
