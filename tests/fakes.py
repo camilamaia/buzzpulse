@@ -15,8 +15,9 @@ class FakeSheet:
     formulas, and `calls` the changes to the grid (ensure_rows, delete_rows, hide_columns).
     """
 
-    def __init__(self, tabs: tuple[str, ...] = (), rows: list[list] | None = None) -> None:
+    def __init__(self, tabs: tuple[str, ...] = (), rows: list[list] | None = None, separators: tuple[str, str] = (",", ".")) -> None:
         self._tabs = {title: {"id": n, "rows": 1000} for n, title in enumerate(tabs)}
+        self.separators = separators  # what formula_separators() answers: en_US by default
         self.rows = rows or []
         self.written: list[tuple[str, list[list]]] = []
         self.formulas: list[tuple[str, list[list]]] = []
@@ -24,6 +25,9 @@ class FakeSheet:
 
     def tabs(self) -> dict[str, dict]:
         return self._tabs
+
+    def formula_separators(self) -> tuple[str, str]:
+        return self.separators
 
     def ensure_tab(self, title: str) -> bool:
         if title in self._tabs:

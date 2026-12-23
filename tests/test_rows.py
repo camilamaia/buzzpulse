@@ -6,7 +6,7 @@ import pytest
 
 from buzzpulse.rows import (
     FOLLOWERS, FOUND, HANDLE, HEADER, KEY, POSTED, SCORE, SENT, SOURCE, URL, VIEWS,
-    handle_formula, pad, profile_url, row_record, score, to_row,
+    handle_formula, pad, profile_url, row_record, score, score_formula, to_row,
 )
 
 
@@ -56,6 +56,24 @@ def test_profile_url(source, handle, url):
 
 def test_handle_formula_links_the_handle_and_escapes_quotes():
     assert handle_formula({"source": "x", "handle": '@an"n'}) == '=HYPERLINK("https://x.com/an""n","@an""n")'
+
+
+def test_handle_formula_separates_the_arguments_as_the_spreadsheet_wants():
+    assert handle_formula({"source": "x", "handle": "@ann"}, ";") == '=HYPERLINK("https://x.com/ann";"@ann")'
+
+
+def test_score_formula_in_en_us_uses_commas_and_a_dot():
+    assert score_formula() == (
+        '=ARRAYFORMULA(IF(B3:B="","",ROUND(LOG10(N(F3:F)+1)*1.5'
+        "+LOG10(N(G3:G)+2*N(I3:I)+3*N(H3:H)+N(J3:J)/100+1)-(NOW()-DATEVALUE(LEFT(B3:B,10)))/7,2)))"
+    )
+
+
+def test_score_formula_in_pt_br_uses_semicolons_and_a_comma():
+    assert score_formula(";", ",") == (
+        '=ARRAYFORMULA(IF(B3:B="";"";ROUND(LOG10(N(F3:F)+1)*1,5'
+        "+LOG10(N(G3:G)+2*N(I3:I)+3*N(H3:H)+N(J3:J)/100+1)-(NOW()-DATEVALUE(LEFT(B3:B;10)))/7;2)))"
+    )
 
 
 def test_handle_formula_is_the_plain_handle_without_a_link():

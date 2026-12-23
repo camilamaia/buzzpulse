@@ -15,8 +15,8 @@ from buzzpulse.clock import local_time, now_iso, with_tz
 
 __all__ = [
     "AUTHOR", "FIRST_ROW", "FOLLOWERS", "FOUND", "HANDLE", "HEADER", "KEY", "LAST_COL", "LIKES", "NEWS_SOURCES", "POSTED",
-    "REPLIES", "REPOSTS", "SCORE", "SCORE_ARRAY_FORMULA", "SENT", "SOURCE", "TEXT", "URL", "VIEWS",
-    "handle_formula", "header", "metric_cells", "num", "pad", "profile_url", "row_record", "score", "to_row",
+    "REPLIES", "REPOSTS", "SCORE", "SENT", "SOURCE", "TEXT", "URL", "VIEWS",
+    "handle_formula", "header", "metric_cells", "num", "pad", "profile_url", "row_record", "score", "score_formula", "to_row",
 ]
 
 FIRST_ROW = 3  # row 1 caption, row 2 header
@@ -27,11 +27,19 @@ HEADER = [  # {tz} is the label of TIMEZONE
 FOUND, POSTED, SOURCE, AUTHOR, HANDLE, FOLLOWERS, LIKES, REPOSTS, REPLIES, VIEWS, SCORE, TEXT, URL, KEY, SENT = range(15)
 LAST_COL = "O"
 NEWS_SOURCES = {"googlenews", "bingnews"}
-SCORE_ARRAY_FORMULA = (
-    "=ARRAYFORMULA(IF(B3:B=\"\",\"\",ROUND(LOG10(N(F3:F)+1)*1.5"
-    "+LOG10(N(G3:G)+2*N(I3:I)+3*N(H3:H)+N(J3:J)/100+1)"
-    "-(NOW()-DATEVALUE(LEFT(B3:B,10)))/7,2)))"
-)  # the score() formula, computed by the spreadsheet in K3 for the whole column, with NOW() instead of 'today'
+
+
+def score_formula(sep: str = ",", dec: str = ".") -> str:
+    """The score() formula for K3, computed by the spreadsheet for the whole column with NOW() instead of 'today'.
+
+    `sep` and `dec` are the argument and decimal separators of the spreadsheet's
+    locale (Sheets.formula_separators()): "," and "." in en_US, ";" and "," in pt_BR.
+    """
+    return (
+        f'=ARRAYFORMULA(IF(B3:B="";"";ROUND(LOG10(N(F3:F)+1)*1{dec}5'
+        "+LOG10(N(G3:G)+2*N(I3:I)+3*N(H3:H)+N(J3:J)/100+1)"
+        "-(NOW()-DATEVALUE(LEFT(B3:B;10)))/7;2)))"
+    ).replace(";", sep)
 
 
 def header() -> list[str]:
@@ -77,13 +85,13 @@ def _quoted(s: str) -> str:
     return s.replace('"', '""')
 
 
-def handle_formula(m: dict) -> str:
-    """Write the handle as a HYPERLINK formula to profile_url(); the plain handle when there is no link."""
+def handle_formula(m: dict, sep: str = ",") -> str:
+    """Write the handle as a HYPERLINK formula to profile_url(); the plain handle when there is no link. `sep` separates the arguments."""
     handle = m.get("handle") or ""
     url = profile_url(m)
     if not url:
         return handle
-    return f'=HYPERLINK("{_quoted(url)}","{_quoted(handle)}")'
+    return f'=HYPERLINK("{_quoted(url)}"{sep}"{_quoted(handle)}")'
 
 
 def num(v: object) -> object:
