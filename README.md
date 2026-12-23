@@ -26,12 +26,18 @@ the profile. Row 1 says when the monitor last ran and what it found:
 
 ![A mention tab in Google Sheets, with the caption, the dark header and eight rows from X, Bluesky, Hacker News, the press, Mastodon and Discourse](docs/images/spreadsheet.png)
 
-In Slack, accounts with 1000 followers or more get a message of their own and the rest
-arrives grouped, once per run:
+In Slack, accounts with 1000 followers or more get a message of their own, with the
+link preview, so each one can have a thread:
 
-![The Slack channel after one run: four standalone messages and one grouped message with four mentions](docs/images/slack.png)
+![The Slack channel after one run: four standalone messages, one per account with 1000 followers or more](docs/images/slack-standalone.png)
 
-The data in both is made up.
+The rest arrives grouped, once per run: the accounts under 1000 followers and the
+outlets, which have no follower count. The grouped message lists the mentions from the
+largest account down, keeps 140 characters of each text and shows no link preview. Past
+15 mentions it is split into parts (`15 new mentions, part 1/2`). Everything is sent;
+the threshold only decides the grouping.
+
+![The grouped message of the same run: seven mentions from X, Mastodon, Bluesky, Hacker News, Discourse and two outlets](docs/images/slack-grouped.png)
 
 ## Sources
 
