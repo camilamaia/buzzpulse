@@ -142,6 +142,14 @@ def _terms(*items: str) -> str:
     return ", ".join(items)
 
 
+COLLECTORS = ("bluesky", "hackernews", "googlenews", "bingnews", "mastodon", "discourse", "x")
+
+
+def _or(names: list[str]) -> str:
+    """Names as a list: "a, b or c"."""
+    return " or ".join(filter(None, [", ".join(names[:-1]), names[-1]])) if names else ""
+
+
 def _badge(source: str) -> str:
     """Return a source's name behind the emoji its Slack messages carry, so the reader matches the two."""
     return f"{SOURCE_EMOJI.get(SOURCE_LABELS.get(source, ''), OTHER_EMOJI)} {source}"
@@ -363,11 +371,9 @@ def sections(topics: Sequence[Topic]) -> tuple[str, str, str, list[Section]]:
             ],
         ],
     )
-    # a source named in SOURCES_OFF: the note says so instead of where it looks
-    for row in sources[2]:
-        if row[0].split(" ", 1)[1] in off:
-            row[1] = "Off: named in SOURCES_OFF. Its rows stay in the tab, nothing new is read"
-            row[6] = "Off"
+    # a source named in SOURCES_OFF is left out of the note
+    sources = (sources[0], sources[1], [r for r in sources[2] if r[0].split(" ", 1)[1] not in off])
+    collectors = [s for s in COLLECTORS if s not in off]
     columns: Section = (
         "Columns of the mention tabs",
         ["Column", "Meaning"],
@@ -376,7 +382,7 @@ def sections(topics: Sequence[Topic]) -> tuple[str, str, str, list[Section]]:
             [f"Posted at ({z.label})", f"When it was published, in {z.name}"],
             [
                 "Source",
-                "bluesky, hackernews, googlenews, bingnews, mastodon, discourse or x for the collectors. "
+                f"{_or(collectors)} for the collectors. "
                 "manual (linkedin), manual (telegram), manual (x), manual (outlet) or manual (forum) for rows added by hand",
             ],
             ["Author", "Display name, or the outlet for news"],

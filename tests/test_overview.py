@@ -8,6 +8,7 @@ from buzzpulse.overview import (
     NOTES_LAST_COL,
     NOTES_ROWS,
     SECTION_COLORS,
+    _or,
     lines_of,
     notes,
     rgb,
@@ -248,13 +249,29 @@ def test_the_sources_carry_the_emoji_of_their_slack_messages(topic):
     } <= rows
 
 
-def test_the_sources_turned_off_say_so_in_the_note(monkeypatch, topic):
+def test_the_sources_turned_off_are_left_out_of_the_note(monkeypatch, topic):
     monkeypatch.setenv("SOURCES_OFF", "googlenews,bingnews")
-    rows = {r[0]: r for _name, _header, body in sections([topic])[3] for r in body}
-    assert rows["📰 googlenews"][1].startswith("Off: named in SOURCES_OFF")
-    assert rows["📰 bingnews"][6] == "Off"
+    parts = sections([topic])
+    rows = {r[0]: r for _name, _header, body in parts[3] for r in body}
+    assert "📰 googlenews" not in rows
+    assert "📰 bingnews" not in rows
     assert rows["🦋 bluesky"][1].startswith("Public search API")
-    assert rows["🦋 bluesky"][6] == "Last 7 days, every run"
+    columns = {
+        r[0]: r[1]
+        for name, _header, body in parts[3]
+        if name == "Columns of the mention tabs"
+        for r in body
+    }
+    assert columns["Source"].startswith(
+        "bluesky, hackernews, mastodon, discourse or x for the collectors."
+    )
+
+
+def test_or_lists_the_names():
+    assert _or(["x"]) == "x"
+    assert _or(["a", "b"]) == "a or b"
+    assert _or(["a", "b", "c"]) == "a, b or c"
+    assert _or([]) == ""
 
 
 def test_colours_are_sheets_rgb_and_each_section_tints_its_band_header_and_labels():
