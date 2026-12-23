@@ -12,18 +12,39 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from buzzpulse.env import tab_name
-from buzzpulse.rows import FOLLOWERS, FOUND, KEY, LIKES, POSTED, REPLIES, REPOSTS, SCORE, SENT, VIEWS
+from buzzpulse.rows import (
+    FOLLOWERS,
+    FOUND,
+    KEY,
+    LIKES,
+    POSTED,
+    REPLIES,
+    REPOSTS,
+    SCORE,
+    SENT,
+    VIEWS,
+)
 from buzzpulse.sheets import Sheets
 from buzzpulse.topics import Topic
 
-__all__ = ["HEADER_HEIGHT", "LOG", "MENTIONS", "STATE", "TabStyle", "rgb", "style_requests", "style_tab", "style_tabs"]
+__all__ = [
+    "HEADER_HEIGHT",
+    "LOG",
+    "MENTIONS",
+    "STATE",
+    "TabStyle",
+    "rgb",
+    "style_requests",
+    "style_tab",
+    "style_tabs",
+]
 
 HEADER_HEIGHT = 34  # pixels
 DATE_PATTERN = "yyyy-mm-dd hh:mm:ss"
 
 
 def rgb(hex_color: str) -> dict:
-    """A Sheets rgbColor from "#RRGGBB"."""
+    """Convert "#RRGGBB" to a Sheets rgbColor."""
     n = int(hex_color.lstrip("#"), 16)
     return {"red": (n >> 16) / 255, "green": ((n >> 8) & 255) / 255, "blue": (n & 255) / 255}
 
@@ -37,8 +58,12 @@ _SCORE_TOP = rgb("#56BA89")
 
 @dataclass(frozen=True)
 class TabStyle:
-    """What a kind of tab looks like: the rows frozen at the top (the header is the last of them), the width of each column,
-    the columns shown as a date, as a whole number, the score column, and the columns hidden [start, end)."""
+    """What a kind of tab looks like.
+
+    The rows frozen at the top (the header is the last of them), the width of each column,
+    the columns shown as a date, as a whole number, the score column, and the columns hidden
+    [start, end).
+    """
 
     frozen: int
     widths: tuple[int, ...]
@@ -48,56 +73,159 @@ class TabStyle:
     hidden: tuple[int, int] | None = None
 
 
-MENTIONS = TabStyle(frozen=2, widths=(140, 140, 120, 160, 160, 80, 80, 80, 80, 80, 70, 460, 240, 100, 142), dates=(FOUND, POSTED),
-                    numbers=(FOLLOWERS, LIKES, REPOSTS, REPLIES, VIEWS), score=SCORE, hidden=(KEY, SENT + 1))
-LOG = TabStyle(frozen=1, widths=(150, 100, 70, 70, 60, 85, 70, 85, 360, 480), dates=(0,), numbers=(3, 4, 5, 6, 7))
+MENTIONS = TabStyle(
+    frozen=2,
+    widths=(140, 140, 120, 160, 160, 80, 80, 80, 80, 80, 70, 460, 240, 100, 142),
+    dates=(FOUND, POSTED),
+    numbers=(FOLLOWERS, LIKES, REPOSTS, REPLIES, VIEWS),
+    score=SCORE,
+    hidden=(KEY, SENT + 1),
+)
+LOG = TabStyle(
+    frozen=1,
+    widths=(150, 100, 70, 70, 60, 85, 70, 85, 360, 480),
+    dates=(0,),
+    numbers=(3, 4, 5, 6, 7),
+)
 STATE = TabStyle(frozen=1, widths=(230, 230, 150), dates=(2,))
 
 
 def style_requests(sheet_id: int, style: TabStyle) -> list[dict]:
-    """The batchUpdate requests that give a tab its look. The body ranges are open at the bottom, so appended rows take the look."""
+    """Build the batchUpdate requests that give a tab its look. The body ranges are open at the bottom, so appended rows take the look."""
     width = len(style.widths)
     head = style.frozen - 1
 
     def grid(first: int, last: int | None = None, start: int = 0, end: int = width) -> dict:
-        rng = {"sheetId": sheet_id, "startRowIndex": first, "startColumnIndex": start, "endColumnIndex": end}
+        rng = {
+            "sheetId": sheet_id,
+            "startRowIndex": first,
+            "startColumnIndex": start,
+            "endColumnIndex": end,
+        }
         return rng if last is None else {**rng, "endRowIndex": last + 1}
 
     def cells(rng: dict, fmt: dict, fields: str) -> dict:
         return {"repeatCell": {"range": rng, "cell": {"userEnteredFormat": fmt}, "fields": fields}}
 
     def columns(start: int, end: int, props: dict, fields: str) -> dict:
-        return {"updateDimensionProperties": {"range": {"sheetId": sheet_id, "dimension": "COLUMNS", "startIndex": start, "endIndex": end},
-                                              "properties": props, "fields": fields}}
+        return {
+            "updateDimensionProperties": {
+                "range": {
+                    "sheetId": sheet_id,
+                    "dimension": "COLUMNS",
+                    "startIndex": start,
+                    "endIndex": end,
+                },
+                "properties": props,
+                "fields": fields,
+            }
+        }
 
     requests = [
-        {"updateSheetProperties": {"properties": {"sheetId": sheet_id, "gridProperties": {"frozenRowCount": style.frozen}},
-                                   "fields": "gridProperties.frozenRowCount"}},
+        {
+            "updateSheetProperties": {
+                "properties": {
+                    "sheetId": sheet_id,
+                    "gridProperties": {"frozenRowCount": style.frozen},
+                },
+                "fields": "gridProperties.frozenRowCount",
+            }
+        },
         *[columns(i, i + 1, {"pixelSize": px}, "pixelSize") for i, px in enumerate(style.widths)],
-        cells(grid(head, head), {"backgroundColorStyle": {"rgbColor": _HEADER}, "wrapStrategy": "WRAP", "verticalAlignment": "MIDDLE",
-                                 "textFormat": {"bold": True, "foregroundColorStyle": {"rgbColor": _WHITE}}},
-              "userEnteredFormat(backgroundColorStyle,wrapStrategy,verticalAlignment,textFormat)"),
-        {"updateDimensionProperties": {"range": {"sheetId": sheet_id, "dimension": "ROWS", "startIndex": head, "endIndex": head + 1},
-                                       "properties": {"pixelSize": HEADER_HEIGHT}, "fields": "pixelSize"}},
-        cells(grid(style.frozen), {"wrapStrategy": "CLIP", "verticalAlignment": "MIDDLE"}, "userEnteredFormat(wrapStrategy,verticalAlignment)"),
-        *[cells(grid(style.frozen, start=c, end=c + 1), {"numberFormat": {"type": "DATE_TIME", "pattern": DATE_PATTERN}},
-                "userEnteredFormat.numberFormat") for c in style.dates],
-        *[cells(grid(style.frozen, start=c, end=c + 1), {"numberFormat": {"type": "NUMBER", "pattern": "#,##0"}, "horizontalAlignment": "RIGHT"},
-                "userEnteredFormat(numberFormat,horizontalAlignment)") for c in style.numbers],
-        {"addBanding": {"bandedRange": {"range": grid(style.frozen), "rowProperties": {
-            "firstBandColorStyle": {"rgbColor": _WHITE}, "secondBandColorStyle": {"rgbColor": _BAND}}}}},
+        cells(
+            grid(head, head),
+            {
+                "backgroundColorStyle": {"rgbColor": _HEADER},
+                "wrapStrategy": "WRAP",
+                "verticalAlignment": "MIDDLE",
+                "textFormat": {"bold": True, "foregroundColorStyle": {"rgbColor": _WHITE}},
+            },
+            "userEnteredFormat(backgroundColorStyle,wrapStrategy,verticalAlignment,textFormat)",
+        ),
+        {
+            "updateDimensionProperties": {
+                "range": {
+                    "sheetId": sheet_id,
+                    "dimension": "ROWS",
+                    "startIndex": head,
+                    "endIndex": head + 1,
+                },
+                "properties": {"pixelSize": HEADER_HEIGHT},
+                "fields": "pixelSize",
+            }
+        },
+        cells(
+            grid(style.frozen),
+            {"wrapStrategy": "CLIP", "verticalAlignment": "MIDDLE"},
+            "userEnteredFormat(wrapStrategy,verticalAlignment)",
+        ),
+        *[
+            cells(
+                grid(style.frozen, start=c, end=c + 1),
+                {"numberFormat": {"type": "DATE_TIME", "pattern": DATE_PATTERN}},
+                "userEnteredFormat.numberFormat",
+            )
+            for c in style.dates
+        ],
+        *[
+            cells(
+                grid(style.frozen, start=c, end=c + 1),
+                {
+                    "numberFormat": {"type": "NUMBER", "pattern": "#,##0"},
+                    "horizontalAlignment": "RIGHT",
+                },
+                "userEnteredFormat(numberFormat,horizontalAlignment)",
+            )
+            for c in style.numbers
+        ],
+        {
+            "addBanding": {
+                "bandedRange": {
+                    "range": grid(style.frozen),
+                    "rowProperties": {
+                        "firstBandColorStyle": {"rgbColor": _WHITE},
+                        "secondBandColorStyle": {"rgbColor": _BAND},
+                    },
+                }
+            }
+        },
         {"setBasicFilter": {"filter": {"range": grid(head)}}},
     ]
     if head > 0:  # the caption above the header
-        requests.append(cells(grid(0, head - 1), {"verticalAlignment": "MIDDLE", "textFormat": {"fontSize": 10, "foregroundColorStyle": {"rgbColor": _CAPTION}}},
-                              "userEnteredFormat(verticalAlignment,textFormat)"))
+        requests.append(
+            cells(
+                grid(0, head - 1),
+                {
+                    "verticalAlignment": "MIDDLE",
+                    "textFormat": {"fontSize": 10, "foregroundColorStyle": {"rgbColor": _CAPTION}},
+                },
+                "userEnteredFormat(verticalAlignment,textFormat)",
+            )
+        )
     if style.score is not None:
         score = grid(style.frozen, start=style.score, end=style.score + 1)
         requests += [
-            cells(score, {"numberFormat": {"type": "NUMBER", "pattern": "0.00"}, "horizontalAlignment": "RIGHT", "textFormat": {"bold": True}},
-                  "userEnteredFormat(numberFormat,horizontalAlignment,textFormat.bold)"),
-            {"addConditionalFormatRule": {"index": 0, "rule": {"ranges": [score], "gradientRule": {
-                "minpoint": {"type": "MIN", "colorStyle": {"rgbColor": _WHITE}}, "maxpoint": {"type": "MAX", "colorStyle": {"rgbColor": _SCORE_TOP}}}}}},
+            cells(
+                score,
+                {
+                    "numberFormat": {"type": "NUMBER", "pattern": "0.00"},
+                    "horizontalAlignment": "RIGHT",
+                    "textFormat": {"bold": True},
+                },
+                "userEnteredFormat(numberFormat,horizontalAlignment,textFormat.bold)",
+            ),
+            {
+                "addConditionalFormatRule": {
+                    "index": 0,
+                    "rule": {
+                        "ranges": [score],
+                        "gradientRule": {
+                            "minpoint": {"type": "MIN", "colorStyle": {"rgbColor": _WHITE}},
+                            "maxpoint": {"type": "MAX", "colorStyle": {"rgbColor": _SCORE_TOP}},
+                        },
+                    },
+                }
+            },
         ]
     if style.hidden:
         requests.append(columns(*style.hidden, {"hiddenByUser": True}, "hiddenByUser"))
@@ -108,14 +236,25 @@ def style_tab(sheet: Sheets, title: str, style: TabStyle) -> None:
     """Give an existing tab its look, first dropping the banding and the conditional formats it has (they cannot overlap)."""
     sheet_id = sheet.tabs()[title]["id"]
     bands, rules = sheet.decorations(title)
-    sheet.batch_update([*[{"deleteBanding": {"bandedRangeId": b}} for b in bands],
-                        *[{"deleteConditionalFormatRule": {"sheetId": sheet_id, "index": 0}} for _ in range(rules)],
-                        *style_requests(sheet_id, style)])
+    sheet.batch_update(
+        [
+            *[{"deleteBanding": {"bandedRangeId": b}} for b in bands],
+            *[
+                {"deleteConditionalFormatRule": {"sheetId": sheet_id, "index": 0}}
+                for _ in range(rules)
+            ],
+            *style_requests(sheet_id, style),
+        ]
+    )
 
 
 def style_tabs(sheet: Sheets, topics: Sequence[Topic]) -> list[str]:
     """Give every tab of the monitor that exists its look again: the topics' tabs, the Log and the State. Return the tabs styled."""
-    wanted = [*((t.tab, MENTIONS) for t in topics), (tab_name("log"), LOG), (tab_name("state"), STATE)]
+    wanted = [
+        *((t.tab, MENTIONS) for t in topics),
+        (tab_name("log"), LOG),
+        (tab_name("state"), STATE),
+    ]
     done = []
     for title, style in wanted:
         if title in sheet.tabs():

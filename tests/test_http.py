@@ -17,7 +17,7 @@ URL = "https://api.example.com/search?q=acme"
 
 
 def response(body: bytes):
-    """What urlopen returns: a context manager around the response's body."""
+    """Wrap `body` the way urlopen returns it: a context manager around the response's body."""
     return contextlib.nullcontext(io.BytesIO(body))
 
 
@@ -27,7 +27,7 @@ def http_error(code: int, body: bytes = b"") -> urllib.error.HTTPError:
 
 @pytest.fixture
 def urlopen(monkeypatch) -> Mock:
-    """urlopen as a mock: the test sets its return_value or side_effect."""
+    """Replace urlopen with a mock: the test sets its return_value or side_effect."""
     mock = Mock()
     monkeypatch.setattr(http.urllib.request, "urlopen", mock)
     return mock
@@ -35,7 +35,7 @@ def urlopen(monkeypatch) -> Mock:
 
 @pytest.fixture
 def sleeps(monkeypatch) -> list[float]:
-    """The waits between attempts, recorded instead of slept."""
+    """Record the waits between attempts instead of sleeping."""
     slept: list[float] = []
     monkeypatch.setattr(http.time, "sleep", slept.append)
     return slept
@@ -83,7 +83,11 @@ def test_get_json_does_not_retry_other_http_errors(urlopen, sleeps):
 @pytest.mark.parametrize(
     ("failure", "message"),
     [
-        pytest.param(urllib.error.URLError("connection refused"), "connection refused", id="no-route-or-refused"),
+        pytest.param(
+            urllib.error.URLError("connection refused"),
+            "connection refused",
+            id="no-route-or-refused",
+        ),
         pytest.param(TimeoutError("timed out"), "timed out", id="timeout-mid-read"),
     ],
 )

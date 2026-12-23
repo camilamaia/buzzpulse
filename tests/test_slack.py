@@ -76,10 +76,17 @@ def test_post_through_the_webhook_sends_the_text_and_the_unfurl_flags(urlopen):
 
 
 def test_post_through_a_workflow_webhook_adds_the_header_and_the_body(urlopen):
-    Slack(None, "https://hooks.slack.com/triggers/T/1/x").post("head\nmetrics\n\ntext\nurl", unfurl=False)
+    Slack(None, "https://hooks.slack.com/triggers/T/1/x").post(
+        "head\nmetrics\n\ntext\nurl", unfurl=False
+    )
     (req,) = urlopen.call_args.args
-    assert json.loads(req.data) == {"text": "head\nmetrics\n\ntext\nurl", "header": "head", "body": "metrics\n\ntext\nurl",
-                                    "unfurl_links": False, "unfurl_media": False}
+    assert json.loads(req.data) == {
+        "text": "head\nmetrics\n\ntext\nurl",
+        "header": "head",
+        "body": "metrics\n\ntext\nurl",
+        "unfurl_links": False,
+        "unfurl_media": False,
+    }
 
 
 def test_post_with_a_token_calls_chat_post_message_for_the_channel(monkeypatch, urlopen):
@@ -88,7 +95,12 @@ def test_post_with_a_token_calls_chat_post_message_for_the_channel(monkeypatch, 
     (req,) = urlopen.call_args.args
     assert req.full_url == "https://slack.com/api/chat.postMessage"
     assert req.get_header("Authorization") == "Bearer xoxb-1"
-    assert json.loads(req.data) == {"channel": "C1", "text": "hello", "unfurl_links": False, "unfurl_media": False}
+    assert json.loads(req.data) == {
+        "channel": "C1",
+        "text": "hello",
+        "unfurl_links": False,
+        "unfurl_media": False,
+    }
 
 
 def test_post_with_a_token_reads_the_refusal_in_the_answer(monkeypatch, urlopen):

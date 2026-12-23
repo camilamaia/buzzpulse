@@ -25,14 +25,20 @@ def key():
 
 @pytest.fixture
 def info(key) -> dict:
-    """A service account key file, parsed."""
-    pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode()
-    return {"client_email": "bot@project.iam.gserviceaccount.com", "private_key": pem, "token_uri": "https://oauth2.googleapis.com/token"}
+    """Build a service account key file, parsed."""
+    pem = key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    ).decode()
+    return {
+        "client_email": "bot@project.iam.gserviceaccount.com",
+        "private_key": pem,
+        "token_uri": "https://oauth2.googleapis.com/token",
+    }
 
 
 @pytest.fixture
 def sheet(info) -> Sheets:
-    """A spreadsheet whose token is already there."""
+    """Open a spreadsheet whose token is already there."""
     s = Sheets("sheet-id", info)
     s._token, s._expires = "tok", 10**12
     return s
@@ -57,7 +63,9 @@ def response(data: dict):
 
 
 def http_error(code: int, body: bytes = b"") -> urllib.error.HTTPError:
-    return urllib.error.HTTPError("https://sheets.googleapis.com/x", code, "nope", {}, io.BytesIO(body))  # type: ignore[arg-type]
+    return urllib.error.HTTPError(
+        "https://sheets.googleapis.com/x", code, "nope", {}, io.BytesIO(body)
+    )  # type: ignore[arg-type]
 
 
 def unpad(segment: str) -> bytes:
@@ -80,8 +88,16 @@ def test_jwt_is_signed_with_the_key_and_claims_the_scope(info, key, frozen_now):
     header, claims, signature = _jwt(info).split(".")
     assert json.loads(unpad(header)) == {"alg": "RS256", "typ": "JWT"}
     now = int(frozen_now.timestamp())
-    assert json.loads(unpad(claims)) == {"iss": info["client_email"], "scope": sheets.SCOPE, "aud": info["token_uri"], "iat": now, "exp": now + 3600}
-    key.public_key().verify(unpad(signature), f"{header}.{claims}".encode(), padding.PKCS1v15(), hashes.SHA256())  # raises when wrong
+    assert json.loads(unpad(claims)) == {
+        "iss": info["client_email"],
+        "scope": sheets.SCOPE,
+        "aud": info["token_uri"],
+        "iat": now,
+        "exp": now + 3600,
+    }
+    key.public_key().verify(
+        unpad(signature), f"{header}.{claims}".encode(), padding.PKCS1v15(), hashes.SHA256()
+    )  # raises when wrong
 
 
 def test_from_env_is_none_without_the_id_or_the_credentials(monkeypatch, info):
@@ -111,7 +127,9 @@ def test_from_env_reads_the_key_from_the_file(monkeypatch, tmp_path, info):
     ("raw", "message"),
     [
         pytest.param("not json", "service account key: ", id="not-json"),
-        pytest.param('{"client_email": "x"}', "service account key without private_key", id="a-field-missing"),
+        pytest.param(
+            '{"client_email": "x"}', "service account key without private_key", id="a-field-missing"
+        ),
     ],
 )
 def test_from_env_rejects_a_bad_key(monkeypatch, raw, message):
@@ -129,14 +147,19 @@ def test_from_env_rejects_a_missing_file(monkeypatch, tmp_path):
 
 
 def test_token_exchanges_the_jwt_once_and_keeps_it_until_it_expires(info, urlopen, frozen_now):
-    urlopen.side_effect = [response({"access_token": "tok", "expires_in": 3600}), response({"access_token": "tok2"})]
+    urlopen.side_effect = [
+        response({"access_token": "tok", "expires_in": 3600}),
+        response({"access_token": "tok2"}),
+    ]
     s = Sheets("sheet-id", info)
     assert s.token() == "tok"
     assert s.token() == "tok"
     urlopen.assert_called_once()
     (req,) = urlopen.call_args.args
     assert req.full_url == info["token_uri"]
-    assert b"grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=" in req.data
+    assert (
+        b"grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=" in req.data
+    )
     s._expires = frozen_now.timestamp() + 30  # about to expire
     assert s.token() == "tok2"
     assert urlopen.call_count == 2
@@ -145,8 +168,12 @@ def test_token_exchanges_the_jwt_once_and_keeps_it_until_it_expires(info, urlope
 @pytest.mark.parametrize(
     ("failure", "message"),
     [
-        pytest.param(http_error(401, b"invalid_grant"), "token: HTTP 401 b'invalid_grant'", id="refused"),
-        pytest.param(urllib.error.URLError("no route"), "token: <urlopen error no route>", id="no-route"),
+        pytest.param(
+            http_error(401, b"invalid_grant"), "token: HTTP 401 b'invalid_grant'", id="refused"
+        ),
+        pytest.param(
+            urllib.error.URLError("no route"), "token: <urlopen error no route>", id="no-route"
+        ),
     ],
 )
 def test_token_failures_are_sheets_errors(info, urlopen, failure, message):
@@ -157,23 +184,32 @@ def test_token_failures_are_sheets_errors(info, urlopen, failure, message):
 
 def test_call_sends_the_token_the_method_and_the_body(sheet, urlopen):
     urlopen.return_value = response({"values": [[1]]})
-    assert sheet.call("POST", "/values:batchUpdate", {"fields": "x"}, {"data": []}) == {"values": [[1]]}
+    assert sheet.call("POST", "/values:batchUpdate", {"fields": "x"}, {"data": []}) == {
+        "values": [[1]]
+    }
     (req,) = urlopen.call_args.args
-    assert (req.get_method(), req.full_url) == ("POST", "https://sheets.googleapis.com/v4/spreadsheets/sheet-id/values:batchUpdate?fields=x")
+    assert (req.get_method(), req.full_url) == (
+        "POST",
+        "https://sheets.googleapis.com/v4/spreadsheets/sheet-id/values:batchUpdate?fields=x",
+    )
     assert req.get_header("Authorization") == "Bearer tok"
     assert json.loads(req.data) == {"data": []}
     assert urlopen.call_args.kwargs == {"timeout": 60}
 
 
 @pytest.mark.parametrize("code", [429, 500, 502, 503])
-def test_call_retries_a_rate_limit_or_a_server_error_with_growing_waits(sheet, urlopen, sleeps, code):
+def test_call_retries_a_rate_limit_or_a_server_error_with_growing_waits(
+    sheet, urlopen, sleeps, code
+):
     urlopen.side_effect = [http_error(code), http_error(code), response({"ok": 1})]
     assert sheet.call("GET", "") == {"ok": 1}
     assert sleeps == [5, 10]
 
 
 def test_call_gives_up_after_four_attempts(sheet, urlopen, sleeps):
-    urlopen.side_effect = lambda req, timeout: (_ for _ in ()).throw(http_error(503, b"backend"))  # a fresh body each attempt
+    urlopen.side_effect = lambda req, timeout: (_ for _ in ()).throw(
+        http_error(503, b"backend")
+    )  # a fresh body each attempt
     with pytest.raises(SheetsError, match="HTTP 503 at GET /x: backend"):
         sheet.call("GET", "/x")
     assert urlopen.call_count == 4
@@ -198,19 +234,27 @@ def test_call_retries_a_network_failure_then_gives_up(sheet, urlopen, sleeps):
 
 @pytest.fixture
 def api(sheet) -> Mock:
-    """The call method replaced on the spreadsheet: the tab and value methods are tested through what they ask of it."""
+    """Replace the call method on the spreadsheet: the tab and value methods are tested through what they ask of it."""
     sheet.call = Mock()
     return sheet.call
 
 
-PROPERTIES = {"sheets": [{"properties": {"sheetId": 7, "title": "Mentions", "gridProperties": {"rowCount": 1000}}}]}
+PROPERTIES = {
+    "sheets": [
+        {"properties": {"sheetId": 7, "title": "Mentions", "gridProperties": {"rowCount": 1000}}}
+    ]
+}
 
 
 def test_tabs_are_read_once(sheet, api):
     api.return_value = PROPERTIES
     assert sheet.tabs() == {"Mentions": {"id": 7, "rows": 1000}}
     assert sheet.tabs() == {"Mentions": {"id": 7, "rows": 1000}}
-    api.assert_called_once_with("GET", "", {"fields": "properties.locale,sheets.properties(sheetId,title,gridProperties.rowCount)"})
+    api.assert_called_once_with(
+        "GET",
+        "",
+        {"fields": "properties.locale,sheets.properties(sheetId,title,gridProperties.rowCount)"},
+    )
 
 
 def test_formula_separators_follow_the_locale_of_the_spreadsheet(sheet, api):
@@ -247,7 +291,9 @@ def test_ensure_tab_creates_a_missing_tab_and_forgets_the_cached_list(sheet, api
     assert sheet.ensure_tab("Mentions") is False
     assert sheet.ensure_tab("Log") is True
     assert api.call_args_list[-1].args == ("POST", ":batchUpdate")
-    assert api.call_args_list[-1].kwargs == {"body": {"requests": [{"addSheet": {"properties": {"title": "Log"}}}]}}
+    assert api.call_args_list[-1].kwargs == {
+        "body": {"requests": [{"addSheet": {"properties": {"title": "Log"}}}]}
+    }
     assert sheet._tabs is None
     assert "spreadsheet: created the tab 'Log'" in capsys.readouterr().err
 
@@ -257,29 +303,65 @@ def test_ensure_rows_grows_the_grid_with_a_margin_only_when_needed(sheet, api):
     sheet.ensure_rows("Mentions", 1000)
     assert api.call_count == 1  # the properties only
     sheet.ensure_rows("Mentions", 1001)
-    assert api.call_args.kwargs == {"body": {"requests": [{"appendDimension": {"sheetId": 7, "dimension": "ROWS", "length": 201}}]}}
+    assert api.call_args.kwargs == {
+        "body": {
+            "requests": [{"appendDimension": {"sheetId": 7, "dimension": "ROWS", "length": 201}}]
+        }
+    }
     assert sheet.tabs()["Mentions"]["rows"] == 1201
 
 
 def test_delete_rows_and_hide_columns_address_the_tab_by_its_id(sheet, api):
     api.return_value = PROPERTIES
     sheet.delete_rows("Mentions", 1, 4)
-    assert api.call_args.kwargs["body"] == {"requests": [{"deleteDimension": {
-        "range": {"sheetId": 7, "dimension": "ROWS", "startIndex": 1, "endIndex": 4}}}]}
+    assert api.call_args.kwargs["body"] == {
+        "requests": [
+            {
+                "deleteDimension": {
+                    "range": {"sheetId": 7, "dimension": "ROWS", "startIndex": 1, "endIndex": 4}
+                }
+            }
+        ]
+    }
     assert sheet.tabs()["Mentions"]["rows"] == 997
     sheet.hide_columns("Mentions", 13, 15)
-    assert api.call_args.kwargs["body"] == {"requests": [{"updateDimensionProperties": {
-        "range": {"sheetId": 7, "dimension": "COLUMNS", "startIndex": 13, "endIndex": 15},
-        "properties": {"hiddenByUser": True}, "fields": "hiddenByUser"}}]}
+    assert api.call_args.kwargs["body"] == {
+        "requests": [
+            {
+                "updateDimensionProperties": {
+                    "range": {
+                        "sheetId": 7,
+                        "dimension": "COLUMNS",
+                        "startIndex": 13,
+                        "endIndex": 15,
+                    },
+                    "properties": {"hiddenByUser": True},
+                    "fields": "hiddenByUser",
+                }
+            }
+        ]
+    }
 
 
 def test_decorations_are_the_banding_ids_and_the_rule_count_of_the_tab(sheet, api):
-    api.side_effect = [PROPERTIES, {"sheets": [
-        {"properties": {"sheetId": 7}, "bandedRanges": [{"bandedRangeId": 11}, {"bandedRangeId": 12}], "conditionalFormats": [{"ranges": []}]},
-        {"properties": {"sheetId": 8}, "bandedRanges": [{"bandedRangeId": 13}]},
-    ]}]
+    api.side_effect = [
+        PROPERTIES,
+        {
+            "sheets": [
+                {
+                    "properties": {"sheetId": 7},
+                    "bandedRanges": [{"bandedRangeId": 11}, {"bandedRangeId": 12}],
+                    "conditionalFormats": [{"ranges": []}],
+                },
+                {"properties": {"sheetId": 8}, "bandedRanges": [{"bandedRangeId": 13}]},
+            ]
+        },
+    ]
     assert sheet.decorations("Mentions") == ([11, 12], 1)
-    assert api.call_args.args[:2] == ("GET", "") and "bandedRanges.bandedRangeId" in api.call_args.args[2]["fields"]
+    assert (
+        api.call_args.args[:2] == ("GET", "")
+        and "bandedRanges.bandedRangeId" in api.call_args.args[2]["fields"]
+    )
     api.side_effect = [{"sheets": [{"properties": {"sheetId": 8}}]}]
     assert sheet.decorations("Mentions") == ([], 0)  # a tab the answer leaves out has nothing
 
@@ -294,7 +376,9 @@ def test_batch_update_sends_the_requests_as_they_are_and_nothing_for_none(sheet,
 def test_read_asks_for_the_unformatted_values_of_the_quoted_range(sheet, api):
     api.return_value = {"values": [["a", 1.0]]}
     assert sheet.read("'All mentions'!A2:O") == [["a", 1.0]]
-    api.assert_called_once_with("GET", "/values/%27All%20mentions%27%21A2%3AO", {"valueRenderOption": "UNFORMATTED_VALUE"})
+    api.assert_called_once_with(
+        "GET", "/values/%27All%20mentions%27%21A2%3AO", {"valueRenderOption": "UNFORMATTED_VALUE"}
+    )
 
 
 def test_read_of_an_empty_range_is_empty(sheet, api):
@@ -305,8 +389,13 @@ def test_read_of_an_empty_range_is_empty(sheet, api):
 def test_write_many_writes_raw_by_default_and_as_entered_for_formulas(sheet, api):
     sheet.write_many([("'M'!A1", [["cap"]]), ("'M'!F3:L3", [[1, 2]])])
     assert api.call_args.args == ("POST", "/values:batchUpdate")
-    assert api.call_args.kwargs["body"] == {"valueInputOption": "RAW", "data": [
-        {"range": "'M'!A1", "majorDimension": "ROWS", "values": [["cap"]]}, {"range": "'M'!F3:L3", "majorDimension": "ROWS", "values": [[1, 2]]}]}
+    assert api.call_args.kwargs["body"] == {
+        "valueInputOption": "RAW",
+        "data": [
+            {"range": "'M'!A1", "majorDimension": "ROWS", "values": [["cap"]]},
+            {"range": "'M'!F3:L3", "majorDimension": "ROWS", "values": [[1, 2]]},
+        ],
+    }
     sheet.write("'M'!K3", [["=SUM(A1)"]], formulas=True)
     assert api.call_args.kwargs["body"]["valueInputOption"] == "USER_ENTERED"
 

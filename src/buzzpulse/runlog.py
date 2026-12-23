@@ -10,7 +10,18 @@ from buzzpulse.topics import Topic
 
 __all__ = ["LOG_HEADER", "LOG_ROWS", "log_run"]
 
-LOG_HEADER = ["Run at ({tz})", "Topic", "Seconds", "Found", "New", "Refreshed", "Rows", "Slack sent", "Per source", "Errors"]
+LOG_HEADER = [
+    "Run at ({tz})",
+    "Topic",
+    "Seconds",
+    "Found",
+    "New",
+    "Refreshed",
+    "Rows",
+    "Slack sent",
+    "Per source",
+    "Errors",
+]
 LOG_ROWS = 3000  # the Log tab keeps this many rows; the oldest go
 
 
@@ -30,6 +41,16 @@ def log_run(sheet: Sheets, topic: Topic, log: dict) -> None:
         sheet.delete_rows(tab, 1, 1 + drop)
         count -= drop
     sheet.ensure_rows(tab, count + 1)
-    row = [stamp(), topic.name, log["seconds"], log["found"], log["new"], log["refreshed"], log["rows"], log["sent"],
-           log["per_source"], "; ".join(log["errors"])[:2000]]
+    row = [
+        stamp(),
+        topic.name,
+        log["seconds"],
+        log["found"],
+        log["new"],
+        log["refreshed"],
+        log["rows"],
+        log["sent"],
+        log["per_source"],
+        "; ".join(log["errors"])[:2000],
+    ]
     sheet.write(a1(tab, f"A{count + 1}:J{count + 1}"), [row])
