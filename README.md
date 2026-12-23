@@ -1,6 +1,7 @@
 # buzzpulse
 
 [![Tests](https://github.com/camilamaia/buzzpulse/actions/workflows/tests.yml/badge.svg)](https://github.com/camilamaia/buzzpulse/actions/workflows/tests.yml)
+[![Lint](https://github.com/camilamaia/buzzpulse/actions/workflows/lint.yml/badge.svg)](https://github.com/camilamaia/buzzpulse/actions/workflows/lint.yml)
 [![Coverage](https://codecov.io/gh/camilamaia/buzzpulse/branch/main/graph/badge.svg)](https://codecov.io/gh/camilamaia/buzzpulse)
 [![Bandit](https://github.com/camilamaia/buzzpulse/actions/workflows/bandit.yml/badge.svg)](https://github.com/camilamaia/buzzpulse/actions/workflows/bandit.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/camilamaia/buzzpulse/badge)](https://scorecard.dev/viewer/?uri=github.com/camilamaia/buzzpulse)
@@ -441,7 +442,7 @@ src/buzzpulse/          the package, one concept per module
   sinks/                slack.py sends; slack_messages.py writes the messages
 tests/                  pytest, one module per module of the package, without the network: uv run pytest;
                         fakes.py the spreadsheet and Slack in memory, conftest.py the fixtures
-.github/workflows/      the scheduled run on GitHub Actions, the tests, the Bandit scan and the Scorecard analysis
+.github/workflows/      the scheduled run on GitHub Actions, the tests, the lint, the Bandit scan and the Scorecard analysis
 .claude/skills/         review skills: openssf-security, python-peps, python-project-structure,
                         python-design-patterns, python-testing-patterns and conventional-commit
 
@@ -494,11 +495,14 @@ What that means here:
 
 The skills in `.claude/skills/` guide code review against those rules, against PEPs 8,
 20, 257 and 484, and against the project structure and design pattern guides (one
-concept per file, explicit `__all__`, single responsibility, no hidden state). To check
-the style without installing anything in the repository:
+concept per file, explicit `__all__`, single responsibility, no hidden state). The rules
+live in `pyproject.toml`, and the `Lint` workflow (`.github/workflows/lint.yml`) runs
+them, plus the format check, on every pull request. To run the same two checks without
+installing anything in the repository:
 
 ```sh
-uvx ruff check src --select E,F,W,N,B,D,UP,BLE,S --ignore D203,D213,E501 --target-version py312
+uvx ruff check
+uvx ruff format --check
 ```
 
 ## License
