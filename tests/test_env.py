@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from buzzpulse.env import env_list, load_dotenv, tab_name
+from buzzpulse.env import SOURCES, env_list, load_dotenv, sources_off, tab_name
+from buzzpulse.errors import ConfigError
 
 
 @pytest.mark.parametrize(
@@ -53,6 +54,25 @@ def test_env_list_splits_a_variable(monkeypatch, raw, default, items):
 
 def test_env_list_unset_takes_the_default():
     assert env_list("T_UNSET", ("x",)) == ("x",)
+
+
+def test_sources_off_is_empty_unless_configured():
+    assert sources_off() == frozenset()
+
+
+def test_sources_off_reads_the_names_in_any_case(monkeypatch):
+    monkeypatch.setenv("SOURCES_OFF", "GoogleNews, bingnews,")
+    assert sources_off() == {"googlenews", "bingnews"}
+
+
+def test_sources_off_refuses_a_name_that_is_no_source(monkeypatch):
+    monkeypatch.setenv("SOURCES_OFF", "x,reddit,google news")
+    with pytest.raises(
+        ConfigError,
+        match=r"SOURCES_OFF names no source: google news, reddit \(the sources are bluesky",
+    ):
+        sources_off()
+    assert "googlenews" in SOURCES
 
 
 def test_tab_name_defaults():

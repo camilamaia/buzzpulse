@@ -13,6 +13,9 @@
 Reddit and LinkedIn are out: Reddit requires OAuth and has blocked new apps, and
 LinkedIn has no path without an account.
 
+`SOURCES_OFF` turns sources off by name (`SOURCES_OFF=googlenews,bingnews`, see
+[Configuration](configuration.md#everything-else)); the readers' note says which.
+
 Every collector takes a `since` date (default: 7 days ago), queries the topic's terms,
 deduplicates and returns the [normalized record](#normalized-record) described at the
 end. What each one does, taken from the code:

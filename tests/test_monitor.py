@@ -82,6 +82,19 @@ def test_collectors_for_adds_discourse_with_forums(monkeypatch, topic):
     assert "discourse" in collectors_for(topic)
 
 
+def test_collectors_for_leaves_out_the_sources_turned_off(monkeypatch, topic):
+    monkeypatch.setenv("DISCOURSE_FORUMS", "meta.discourse.org")
+    monkeypatch.setenv("SOURCES_OFF", "googlenews,bingnews,discourse")
+    assert set(collectors_for(topic)) == {"bluesky", "hackernews", "mastodon"}
+
+
+def test_collect_leaves_x_out_when_it_is_off(monkeypatch, topic, sheet, frozen_now):
+    monkeypatch.setenv("SOURCES_OFF", "x")
+    monkeypatch.setattr(monitor, "collectors_for", lambda _topic: {})
+    monkeypatch.setattr(monitor, "poll_x", lambda _topic, _state: [{"text": "from x", "extra": {}}])
+    assert collect(topic, frozen_now, State(sheet)) == ([], [])
+
+
 def test_collect_keeps_going_when_a_collector_fails(monkeypatch, topic, frozen_now, capsys):
     def down(since):
         raise FetchError("down")

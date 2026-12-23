@@ -96,6 +96,13 @@ def test_configure_exits_on_a_bad_configuration():
         configure(dry_run=True)
 
 
+def test_configure_exits_on_a_source_that_does_not_exist(monkeypatch):
+    monkeypatch.setenv("TERMS", "acme")
+    monkeypatch.setenv("SOURCES_OFF", "reddit")
+    with pytest.raises(SystemExit, match="configuration: SOURCES_OFF names no source: reddit"):
+        configure(dry_run=True)
+
+
 def test_configure_runs_without_a_spreadsheet_in_dry_run(monkeypatch):
     monkeypatch.setenv("TERMS", "acme")
     monkeypatch.setattr(cli.Sheets, "from_env", lambda: None)

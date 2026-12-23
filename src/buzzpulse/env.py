@@ -1,11 +1,16 @@
-"""What the monitor reads from the environment: the .env, list variables and the names of its tabs."""
+"""What the monitor reads from the environment: the .env, list variables, the sources turned off and the names of its tabs."""
 
 from __future__ import annotations
 
 import os
 from pathlib import Path
 
-__all__ = ["TABS", "env_list", "load_dotenv", "tab_name"]
+from buzzpulse.errors import ConfigError
+
+__all__ = ["SOURCES", "TABS", "env_list", "load_dotenv", "sources_off", "tab_name"]
+
+# the names of the sources, as SOURCES_OFF and the Source column of the tabs say them
+SOURCES = ("bluesky", "hackernews", "googlenews", "bingnews", "mastodon", "discourse", "x")
 
 TABS = {
     "overview": ("SHEET_OVERVIEW_TAB", "Overview"),
@@ -39,6 +44,17 @@ def env_list(name: str, default: tuple[str, ...] = ()) -> tuple[str, ...]:
     raw = os.environ.get(name, "")
     items = tuple(s.strip() for s in raw.split(",") if s.strip())
     return items or default
+
+
+def sources_off() -> frozenset[str]:
+    """Read SOURCES_OFF, the sources the monitor does not read (names as in SOURCES, any case); ConfigError on a name that is not one."""
+    off = frozenset(s.lower() for s in env_list("SOURCES_OFF"))
+    unknown = sorted(off - set(SOURCES))
+    if unknown:
+        raise ConfigError(
+            f"SOURCES_OFF names no source: {', '.join(unknown)} (the sources are {', '.join(SOURCES)})"
+        )
+    return off
 
 
 def tab_name(kind: str) -> str:

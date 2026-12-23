@@ -75,6 +75,7 @@ when a pattern is added.
 | Variable | Purpose |
 | --- | --- |
 | `TOPICS` | The names of several topics, comma-separated (see [Several topics](#several-topics)). Unset: one topic, from the unprefixed variables. |
+| `SOURCES_OFF` | Sources the monitor does not read, comma-separated, by the name the tabs show: `bluesky`, `hackernews`, `googlenews`, `bingnews`, `mastodon`, `discourse`, `x`. A name that is not one of these stops the monitor at start. Their rows stay in the tab. Empty: every source is read. |
 | `GOOGLE_NEWS_EDITIONS` | Google News editions, `hl` or `hl/gl/ceid` (default `en-US`). |
 | `BING_NEWS_MARKETS` | Bing News markets (default `en-US`). |
 | `MASTODON_INSTANCES` | Instances whose hashtag timelines are read (default `mastodon.social,fosstodon.org,mastodon.online`). |

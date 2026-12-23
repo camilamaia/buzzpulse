@@ -45,6 +45,7 @@ VARS = {
     "GOOGLE_NEWS_EDITIONS",
     "BING_NEWS_MARKETS",
     "MASTODON_INSTANCES",
+    "SOURCES_OFF",
 }
 NOW = datetime(2026, 12, 22, 12, 0, tzinfo=UTC)  # what the clock says in the tests that freeze it
 

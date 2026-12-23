@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from buzzpulse.clock import zone
 from buzzpulse.collectors import bingnews, discourse, googlenews, mastodon
 from buzzpulse.delivery import SKIPPED
-from buzzpulse.env import tab_name
+from buzzpulse.env import sources_off, tab_name
 from buzzpulse.runlog import LOG_ROWS
 from buzzpulse.sheets import Sheets, a1
 from buzzpulse.sinks.slack_messages import OTHER_EMOJI, SOURCE_EMOJI, SOURCE_LABELS
@@ -225,6 +225,7 @@ def sections(topics: Sequence[Topic]) -> tuple[str, str, str, list[Section]]:
             for b in topics
         ],
     )
+    off = sources_off()
     sources: Section = (
         "Sources",
         [
@@ -312,6 +313,11 @@ def sections(topics: Sequence[Topic]) -> tuple[str, str, str, list[Section]]:
             ],
         ],
     )
+    # a source named in SOURCES_OFF: the note says so instead of where it looks
+    for row in sources[2]:
+        if row[0].split(" ", 1)[1] in off:
+            row[1] = "Off: named in SOURCES_OFF. Its rows stay in the tab, nothing new is read"
+            row[6] = "Off"
     columns: Section = (
         "Columns of the mention tabs",
         ["Column", "Meaning"],
