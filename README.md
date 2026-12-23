@@ -243,6 +243,7 @@ uv run buzzpulse --dry-run          # collect, show the new rows and the Slack m
 uv run buzzpulse --once             # one run and exit (cron, or a GitHub Actions workflow)
 uv run buzzpulse                    # keep running, every 5 minutes
 uv run buzzpulse --mark-slack-sent  # mark every row still to send as skipped, without sending, and exit
+uv run buzzpulse --style-tabs       # give the monitor's tabs their look again, rewrite the overview, and exit
 ```
 
 Each run, for each topic, fetches the mentions of the last `--days` days (default 7)
@@ -346,6 +347,12 @@ What the monitor keeps there:
 | `Log` | One row per topic per run: when, how long, what the sources returned, what was new, refreshed and sent to Slack, and any error. The newest 3000 rows are kept. |
 | `State` | The X cursor per topic (`since_id` and the time of the last scan). Created only when X is on. |
 
+Every tab gets its look when the monitor creates it (`style.py`): the header dark and
+frozen, the columns sized, the rows banded, dates and numbers formatted, a filter on the
+header; the mention tabs also shade the score and hide columns N and O. The overview tab
+is restyled every run with the note. `--style-tabs` applies the look again to the tabs
+that exist, which also drops any banding or conditional format added by hand.
+
 Rules of the data tabs, also in the note:
 
 - Rows may be sorted, filtered or moved: the monitor reads the tab before writing and
@@ -426,6 +433,7 @@ src/buzzpulse/          the package, one concept per module
   tab.py                reading and writing a topic's tab
   delivery.py           the Slack step: which rows go, and the record in column O
   overview.py           the readers' note in the overview tab
+  style.py              the look of the tabs: frozen header, widths, banding, formats
   runlog.py, state.py   the Log tab; the State tab with the X cursor
   collectors/           one module per source, each runs on its own and exposes fetch(since, ...);
                         http.py, rss.py, text.py and cli.py are what they share

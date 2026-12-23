@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
-from buzzpulse.rows import KEY, LAST_COL, SENT, handle_formula, header, pad, score_formula, to_row
+from buzzpulse.env import tab_name
+from buzzpulse.rows import LAST_COL, handle_formula, header, pad, score_formula, to_row
 from buzzpulse.sheets import Sheets, a1
+from buzzpulse.style import MENTIONS, style_tab
 from buzzpulse.topics import Topic
 
 __all__ = ["blocks", "read_tab", "write_tab"]
@@ -32,7 +34,7 @@ def blocks(updates: dict[int, list]) -> list[tuple[int, list[list]]]:
 def write_tab(sheet: Sheets, topic: Topic, has_header: bool, caption: str, updates: dict[int, list], new: list[dict], first_new: int) -> None:
     """Write the run into the tab: the header when missing, the caption, the changed metrics and the new rows at the end, then the formulas."""
     if sheet.ensure_tab(topic.tab):
-        sheet.hide_columns(topic.tab, KEY, SENT + 1)
+        style_tab(sheet, topic.tab, MENTIONS)
     data: list[tuple[str, list[list]]] = [(a1(topic.tab, "A1"), [[caption]])]
     if not has_header:
         data.append((a1(topic.tab, f"A2:{LAST_COL}2"), [header()]))
@@ -45,6 +47,9 @@ def write_tab(sheet: Sheets, topic: Topic, has_header: bool, caption: str, updat
     sheet.write_many(data)
     sep, dec = sheet.formula_separators()  # the spreadsheet's locale decides them
     formulas = [(a1(topic.tab, "K3"), [[score_formula(sep, dec)]])]  # every run: the score column dies if K3 is cleared
+    overview = sheet.tabs().get(tab_name("overview"))
+    if overview:  # row 1, past the caption: the way to the note
+        formulas.append((a1(topic.tab, "L1"), [[f'=HYPERLINK("#gid={overview["id"]}"{sep}"How this tab is built: see {tab_name("overview")}")']]))
     if new:
         formulas.append((a1(topic.tab, f"E{first_new}:E{first_new + len(new) - 1}"), [[handle_formula(m, sep)] for m in new]))
     sheet.write_many(formulas, formulas=True)

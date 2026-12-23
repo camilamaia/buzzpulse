@@ -212,6 +212,20 @@ class Sheets:
             "properties": {"hiddenByUser": True}, "fields": "hiddenByUser",
         }}]})
 
+    def decorations(self, title: str) -> tuple[list[int], int]:
+        """The ids of the banded ranges of a tab and how many conditional format rules it has: what a new look has to drop first."""
+        sheet_id = self.tabs()[title]["id"]
+        data = self.call("GET", "", {"fields": "sheets(properties.sheetId,bandedRanges.bandedRangeId,conditionalFormats.ranges)"})
+        for s in data.get("sheets", []):
+            if s["properties"]["sheetId"] == sheet_id:
+                return [b["bandedRangeId"] for b in s.get("bandedRanges", [])], len(s.get("conditionalFormats", []))
+        return [], 0
+
+    def batch_update(self, requests: list[dict]) -> None:
+        """Send spreadsheets.batchUpdate requests as they are (formatting, merges, column widths); nothing when there are none."""
+        if requests:
+            self.call("POST", ":batchUpdate", body={"requests": requests})
+
     # ---- values
 
     def read(self, rng: str) -> list[list]:

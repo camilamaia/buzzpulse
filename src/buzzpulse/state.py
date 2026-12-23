@@ -5,6 +5,7 @@ from __future__ import annotations
 from buzzpulse.clock import stamp, with_tz
 from buzzpulse.env import tab_name
 from buzzpulse.sheets import Sheets, a1
+from buzzpulse.style import STATE, style_tab
 
 __all__ = ["STATE_HEADER", "State"]
 
@@ -26,7 +27,9 @@ class State:
         """Read the tab, creating it on the first run."""
         if self.values is None:
             self.values = {}
-            if not self.sheet.ensure_tab(self.tab):
+            if self.sheet.ensure_tab(self.tab):
+                style_tab(self.sheet, self.tab, STATE)
+            else:
                 for row in self.sheet.read(a1(self.tab, "A2:C")):
                     row = (list(row) + ["", "", ""])[:3]
                     if row[0]:

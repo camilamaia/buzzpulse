@@ -273,6 +273,24 @@ def test_delete_rows_and_hide_columns_address_the_tab_by_its_id(sheet, api):
         "properties": {"hiddenByUser": True}, "fields": "hiddenByUser"}}]}
 
 
+def test_decorations_are_the_banding_ids_and_the_rule_count_of_the_tab(sheet, api):
+    api.side_effect = [PROPERTIES, {"sheets": [
+        {"properties": {"sheetId": 7}, "bandedRanges": [{"bandedRangeId": 11}, {"bandedRangeId": 12}], "conditionalFormats": [{"ranges": []}]},
+        {"properties": {"sheetId": 8}, "bandedRanges": [{"bandedRangeId": 13}]},
+    ]}]
+    assert sheet.decorations("Mentions") == ([11, 12], 1)
+    assert api.call_args.args[:2] == ("GET", "") and "bandedRanges.bandedRangeId" in api.call_args.args[2]["fields"]
+    api.side_effect = [{"sheets": [{"properties": {"sheetId": 8}}]}]
+    assert sheet.decorations("Mentions") == ([], 0)  # a tab the answer leaves out has nothing
+
+
+def test_batch_update_sends_the_requests_as_they_are_and_nothing_for_none(sheet, api):
+    sheet.batch_update([{"mergeCells": {}}])
+    api.assert_called_once_with("POST", ":batchUpdate", body={"requests": [{"mergeCells": {}}]})
+    sheet.batch_update([])
+    api.assert_called_once()
+
+
 def test_read_asks_for_the_unformatted_values_of_the_quoted_range(sheet, api):
     api.return_value = {"values": [["a", 1.0]]}
     assert sheet.read("'All mentions'!A2:O") == [["a", 1.0]]

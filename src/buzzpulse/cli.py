@@ -37,6 +37,8 @@ import truststore
 from buzzpulse import clock
 from buzzpulse.clock import Zone
 from buzzpulse.delivery import mark_slack_sent
+from buzzpulse.overview import write_notes
+from buzzpulse.style import style_tabs
 from buzzpulse.env import load_dotenv
 from buzzpulse.errors import ConfigError, SheetsError, SlackError
 from buzzpulse.monitor import run_once
@@ -59,6 +61,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--no-x", action="store_true", help="do not query the X API")
     ap.add_argument("--no-slack", action="store_true", help="do not post to Slack")
     ap.add_argument("--mark-slack-sent", action="store_true", help="mark every row still to send as skipped, without sending, and exit")
+    ap.add_argument("--style-tabs", action="store_true",
+                    help="give the monitor's tabs their look again (header, widths, banding, formats), rewrite the overview, and exit")
     return ap
 
 
@@ -138,6 +142,10 @@ def main() -> None:
     topics, sheet = configure(args.dry_run)
     if args.mark_slack_sent:
         mark_slack_sent(sheet, topics)  # type: ignore[arg-type]
+        return
+    if args.style_tabs:
+        print("styled: " + ", ".join(style_tabs(sheet, topics)))  # type: ignore[arg-type]
+        write_notes(sheet, topics)  # type: ignore[arg-type]
         return
     with_x = bool(os.environ.get("X_BEARER_TOKEN")) and not args.no_x and not args.dry_run  # dry-run never touches X, which is paid
     slacks = senders(topics) if not args.dry_run and not args.no_slack else {}

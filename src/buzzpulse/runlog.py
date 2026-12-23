@@ -5,6 +5,7 @@ from __future__ import annotations
 from buzzpulse.clock import stamp, with_tz
 from buzzpulse.env import tab_name
 from buzzpulse.sheets import Sheets, a1
+from buzzpulse.style import LOG, style_tab
 from buzzpulse.topics import Topic
 
 __all__ = ["LOG_HEADER", "LOG_ROWS", "log_run"]
@@ -16,7 +17,11 @@ LOG_ROWS = 3000  # the Log tab keeps this many rows; the oldest go
 def log_run(sheet: Sheets, topic: Topic, log: dict) -> None:
     """Append the topic's run to the Log tab, dropping the oldest rows past LOG_ROWS."""
     tab = tab_name("log")
-    count = 0 if sheet.ensure_tab(tab) else len(sheet.read(a1(tab, "A:A")))
+    if sheet.ensure_tab(tab):
+        style_tab(sheet, tab, LOG)
+        count = 0
+    else:
+        count = len(sheet.read(a1(tab, "A:A")))
     if count == 0:
         sheet.write(a1(tab, "A1:J1"), [with_tz(LOG_HEADER)])
         count = 1
