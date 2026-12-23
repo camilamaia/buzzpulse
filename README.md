@@ -2,6 +2,7 @@
 
 [![Tests](https://github.com/camilamaia/buzzpulse/actions/workflows/tests.yml/badge.svg)](https://github.com/camilamaia/buzzpulse/actions/workflows/tests.yml)
 [![Coverage](https://codecov.io/gh/camilamaia/buzzpulse/branch/main/graph/badge.svg)](https://codecov.io/gh/camilamaia/buzzpulse)
+[![Bandit](https://github.com/camilamaia/buzzpulse/actions/workflows/bandit.yml/badge.svg)](https://github.com/camilamaia/buzzpulse/actions/workflows/bandit.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/camilamaia/buzzpulse/badge)](https://scorecard.dev/viewer/?uri=github.com/camilamaia/buzzpulse)
 
 Monitor of mentions of a topic across social networks, forums and the press. A topic is
@@ -418,7 +419,7 @@ engagement = likes + 2 * replies + 3 * reposts + views / 100
 ## Layout
 
 ```
-pyproject.toml          the package: metadata, dependencies, the buzzpulse command, pytest and coverage
+pyproject.toml          the package: metadata, dependencies, the buzzpulse command, pytest, coverage and Bandit
 uv.lock                 the pinned dependencies uv installs
 src/buzzpulse/          the package, one concept per module
   cli.py                the command: arguments, configuration, the loop (python -m buzzpulse too)
@@ -440,7 +441,7 @@ src/buzzpulse/          the package, one concept per module
   sinks/                slack.py sends; slack_messages.py writes the messages
 tests/                  pytest, one module per module of the package, without the network: uv run pytest;
                         fakes.py the spreadsheet and Slack in memory, conftest.py the fixtures
-.github/workflows/      the scheduled run on GitHub Actions, the tests and the Scorecard analysis
+.github/workflows/      the scheduled run on GitHub Actions, the tests, the Bandit scan and the Scorecard analysis
 .claude/skills/         review skills: openssf-security, python-peps, python-project-structure,
                         python-design-patterns, python-testing-patterns and conventional-commit
 
@@ -474,6 +475,17 @@ What that means here:
 - Exceptions are specific (`FetchError`, `SlackError`, `ConfigError`) and never pass
   silently: a collector that is down goes to stderr and does not end the run.
 - JSON and XML only; no `pickle`, `eval` or subprocess.
+- [Bandit](https://bandit.readthedocs.io/) scans the package on every push to `main`,
+  every pull request and once a week (`.github/workflows/bandit.yml`): a finding fails
+  the job and the report goes to the Security tab. The three checks that are off, and
+  why, are in `[tool.bandit]` of `pyproject.toml`: `urlopen` only sees https URLs the
+  package builds or reads from its configuration, and the XML parser above refuses what
+  `defusedxml` would. The same scan locally:
+
+  ```sh
+  uv run --only-group security bandit -c pyproject.toml -r src
+  ```
+
 - The repository itself is checked by the
   [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/camilamaia/buzzpulse)
   (`.github/workflows/scorecard.yml`), once a week and on every push to `main`. It
