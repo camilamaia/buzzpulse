@@ -1,0 +1,72 @@
+# Development
+
+How to set up, what to check before a pull request and how to write commits are in
+[CONTRIBUTING.md](../CONTRIBUTING.md). This file is the reference it points to.
+
+## Tests
+
+The tests run without the network: every collector, the Sheets client and the Slack
+sender are tested with `urlopen` or the JSON GET replaced by mocks that answer what the
+API would, including the retries, the waits and the errors. The run's own steps use
+fakes of the spreadsheet and of Slack (`tests/fakes.py`) that record what the monitor
+did, and the clock is frozen where a time is written. The dependency group `dev` holds
+pytest, pytest-cov and freezegun:
+
+```sh
+uv run pytest           # the suite
+uv run pytest --cov     # with the coverage report; under 95% it fails, as in CI
+```
+
+The `Tests` workflow runs the suite with coverage on every push to main and every pull
+request, on Python 3.12, 3.13 and 3.14, and sends the report to Codecov, where the
+coverage badge in the README comes from.
+
+## Style
+
+The skills in `.claude/skills/` guide code review against the
+[security rules](security.md), against PEPs 8, 20, 257 and 484, and against the
+project structure and design pattern guides (one concept per file, explicit
+`__all__`, single responsibility, no hidden state). To check the style without
+installing anything in the repository:
+
+```sh
+uvx ruff check src --select E,F,W,N,B,D,UP,BLE,S --ignore D203,D213,E501 --target-version py312
+```
+
+## Layout
+
+```
+pyproject.toml          the package: metadata, dependencies, the buzzpulse command, pytest and coverage
+uv.lock                 the pinned dependencies uv installs
+src/buzzpulse/          the package, one concept per module
+  cli.py                the command: arguments, configuration, the loop (python -m buzzpulse too)
+  monitor.py            one run: collect, merge into the tab, send, log
+  topics.py             the topics, read from the environment: terms, patterns, tab, channel
+  env.py                the .env, list variables and the names of the monitor's tabs
+  errors.py             the errors the package raises
+  clock.py              the display time zone and the times written to the spreadsheet
+  sheets.py             Google Sheets through a service account: tabs, reads, writes
+  rows.py               the columns of a tab, a mention as a row, the score
+  merge.py              what a run changes in a tab: new rows, refreshed metrics, counts
+  tab.py                reading and writing a topic's tab
+  delivery.py           the Slack step: which rows go, and the record in column O
+  overview.py           the readers' note in the overview tab
+  style.py              the look of the tabs: frozen header, widths, banding, formats
+  runlog.py, state.py   the Log tab; the State tab with the X cursor
+  collectors/           one module per source, each runs on its own and exposes fetch(since, ...);
+                        http.py, rss.py, text.py and cli.py are what they share
+  sinks/                slack.py sends; slack_messages.py writes the messages
+tests/                  pytest, one module per module of the package, without the network: uv run pytest;
+                        fakes.py the spreadsheet and Slack in memory, conftest.py the fixtures
+docs/                   this documentation
+.github/workflows/      the scheduled run on GitHub Actions, the tests and the Scorecard analysis
+.claude/skills/         review skills: openssf-security, python-peps, python-project-structure,
+                        python-design-patterns, python-testing-patterns and conventional-commit
+```
+
+The modules depend in one direction: the command on the run, the run on the tab, the
+delivery and the notes, those on the rows, the clock, the sheets, the collectors and the
+sinks, and everything on the topics, the environment and the errors. Nothing edits
+`sys.path`, every module names its public interface in `__all__`, and the time zone and
+the message format are values passed around (`clock.Zone`, `slack_messages.Formatter`),
+not module globals.
