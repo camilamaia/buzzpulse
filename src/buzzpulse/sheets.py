@@ -47,9 +47,17 @@ def _jwt(info: dict) -> str:
     """Sign a JWT with the service account's key, to exchange for an access token."""
     now = int(time.time())
     header = _b64(json.dumps({"alg": "RS256", "typ": "JWT"}).encode())
-    claims = _b64(json.dumps({
-        "iss": info["client_email"], "scope": SCOPE, "aud": info["token_uri"], "iat": now, "exp": now + 3600,
-    }).encode())
+    claims = _b64(
+        json.dumps(
+            {
+                "iss": info["client_email"],
+                "scope": SCOPE,
+                "aud": info["token_uri"],
+                "iat": now,
+                "exp": now + 3600,
+            }
+        ).encode()
+    )
     signing_input = header + b"." + claims
     key = serialization.load_pem_private_key(info["private_key"].encode(), password=None)
     signature = key.sign(signing_input, padding.PKCS1v15(), hashes.SHA256())
@@ -61,7 +69,9 @@ def _jwt(info: dict) -> str:
 DECIMAL_COMMA_LANGUAGES = frozenset(
     "pt de es fr it nl ru pl tr sv da fi nb nn no cs sk hu ro el id vi uk bg hr sl sr lt lv et ca be is mk sq".split()
 )
-DECIMAL_DOT_REGIONS = frozenset("es_MX es_US es_DO es_GT es_HN es_NI es_PA es_PR es_SV de_CH de_LI fr_CH it_CH".split())
+DECIMAL_DOT_REGIONS = frozenset(
+    "es_MX es_US es_DO es_GT es_HN es_NI es_PA es_PR es_SV de_CH de_LI fr_CH it_CH".split()
+)
 DECIMAL_COMMA_REGIONS = frozenset("en_ZA".split())
 
 
@@ -85,7 +95,8 @@ class Sheets:
         self._token: str | None = None
         self._expires = 0.0
         self._tabs: dict[str, dict] | None = None  # title -> {"id": sheetId, "rows": rowCount}
-        self.locale = "en_US"  # the spreadsheet's locale, read with the tabs; decides the formula separators
+        # the spreadsheet's locale, read with the tabs; decides the formula separators
+        self.locale = "en_US"
 
     @classmethod
     def from_env(cls) -> Sheets | None:
@@ -115,11 +126,17 @@ class Sheets:
         """Return a valid access token, exchanging a signed JWT when the previous one is about to expire."""
         if self._token and time.time() < self._expires - 60:
             return self._token
-        body = urllib.parse.urlencode({
-            "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer", "assertion": _jwt(self.info),
-        }).encode()
-        req = urllib.request.Request(self.info["token_uri"], data=body,
-                                     headers={"Content-Type": "application/x-www-form-urlencoded"})
+        body = urllib.parse.urlencode(
+            {
+                "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
+                "assertion": _jwt(self.info),
+            }
+        ).encode()
+        req = urllib.request.Request(
+            self.info["token_uri"],
+            data=body,
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+        )
         try:
             with urllib.request.urlopen(req, timeout=30) as resp:
                 data = json.load(resp)
@@ -131,14 +148,19 @@ class Sheets:
         self._expires = time.time() + int(data.get("expires_in", 3600))
         return self._token
 
-    def call(self, method: str, path: str, params: dict | None = None, body: dict | None = None) -> dict:
+    def call(
+        self, method: str, path: str, params: dict | None = None, body: dict | None = None
+    ) -> dict:
         """One API call on this spreadsheet; waits and retries on 429 and 5xx. The error shows the path, never the token."""
         url = f"{API}/{self.spreadsheet_id}{path}"
         if params:
             url += "?" + urllib.parse.urlencode(params)
         data = json.dumps(body).encode() if body is not None else None
         for attempt in range(4):
-            headers = {"Authorization": f"Bearer {self.token()}", "Content-Type": "application/json; charset=utf-8"}
+            headers = {
+                "Authorization": f"Bearer {self.token()}",
+                "Content-Type": "application/json; charset=utf-8",
+            }
             req = urllib.request.Request(url, data=data, headers=headers, method=method)
             try:
                 with urllib.request.urlopen(req, timeout=60) as resp:
@@ -161,16 +183,25 @@ class Sheets:
     def tabs(self) -> dict[str, dict]:
         """Tab title to its sheetId and row count, cached until a tab is created."""
         if self._tabs is None:
-            data = self.call("GET", "", {"fields": "properties.locale,sheets.properties(sheetId,title,gridProperties.rowCount)"})
+            data = self.call(
+                "GET",
+                "",
+                {
+                    "fields": "properties.locale,sheets.properties(sheetId,title,gridProperties.rowCount)"
+                },
+            )
             self.locale = data.get("properties", {}).get("locale") or self.locale
             self._tabs = {
-                s["properties"]["title"]: {"id": s["properties"]["sheetId"], "rows": s["properties"]["gridProperties"]["rowCount"]}
+                s["properties"]["title"]: {
+                    "id": s["properties"]["sheetId"],
+                    "rows": s["properties"]["gridProperties"]["rowCount"],
+                }
                 for s in data.get("sheets", [])
             }
         return self._tabs
 
     def formula_separators(self) -> tuple[str, str]:
-        """The (argument, decimal) separators a formula needs in this spreadsheet: (";", ",") where the locale writes 1,5, else (",", ".").
+        """Return the (argument, decimal) separators a formula needs in this spreadsheet: (";", ",") where the locale writes 1,5, else (",", ".").
 
         Sheets parses a formula in the spreadsheet's locale, so =ROUND(1.5,0) is an
         error in a pt_BR spreadsheet, which wants =ROUND(1,5;0).
@@ -182,7 +213,11 @@ class Sheets:
         """Create the tab when it is missing. Return whether it was created."""
         if title in self.tabs():
             return False
-        self.call("POST", ":batchUpdate", body={"requests": [{"addSheet": {"properties": {"title": title}}}]})
+        self.call(
+            "POST",
+            ":batchUpdate",
+            body={"requests": [{"addSheet": {"properties": {"title": title}}}]},
+        )
         self._tabs = None
         print(f"spreadsheet: created the tab {title!r}", file=sys.stderr)
         return True
@@ -193,32 +228,83 @@ class Sheets:
         if needed <= props["rows"]:
             return
         add = needed - props["rows"] + 200
-        self.call("POST", ":batchUpdate", body={"requests": [{"appendDimension": {
-            "sheetId": props["id"], "dimension": "ROWS", "length": add,
-        }}]})
+        self.call(
+            "POST",
+            ":batchUpdate",
+            body={
+                "requests": [
+                    {
+                        "appendDimension": {
+                            "sheetId": props["id"],
+                            "dimension": "ROWS",
+                            "length": add,
+                        }
+                    }
+                ]
+            },
+        )
         props["rows"] += add
 
     def delete_rows(self, title: str, start: int, end: int) -> None:
         """Delete the rows [start, end) of a tab, zero-based."""
-        self.call("POST", ":batchUpdate", body={"requests": [{"deleteDimension": {
-            "range": {"sheetId": self.tabs()[title]["id"], "dimension": "ROWS", "startIndex": start, "endIndex": end},
-        }}]})
+        self.call(
+            "POST",
+            ":batchUpdate",
+            body={
+                "requests": [
+                    {
+                        "deleteDimension": {
+                            "range": {
+                                "sheetId": self.tabs()[title]["id"],
+                                "dimension": "ROWS",
+                                "startIndex": start,
+                                "endIndex": end,
+                            },
+                        }
+                    }
+                ]
+            },
+        )
         self.tabs()[title]["rows"] -= end - start
 
     def hide_columns(self, title: str, start: int, end: int) -> None:
         """Hide the columns [start, end) of a tab, zero-based."""
-        self.call("POST", ":batchUpdate", body={"requests": [{"updateDimensionProperties": {
-            "range": {"sheetId": self.tabs()[title]["id"], "dimension": "COLUMNS", "startIndex": start, "endIndex": end},
-            "properties": {"hiddenByUser": True}, "fields": "hiddenByUser",
-        }}]})
+        self.call(
+            "POST",
+            ":batchUpdate",
+            body={
+                "requests": [
+                    {
+                        "updateDimensionProperties": {
+                            "range": {
+                                "sheetId": self.tabs()[title]["id"],
+                                "dimension": "COLUMNS",
+                                "startIndex": start,
+                                "endIndex": end,
+                            },
+                            "properties": {"hiddenByUser": True},
+                            "fields": "hiddenByUser",
+                        }
+                    }
+                ]
+            },
+        )
 
     def decorations(self, title: str) -> tuple[list[int], int]:
-        """The ids of the banded ranges of a tab and how many conditional format rules it has: what a new look has to drop first."""
+        """Return the ids of the banded ranges of a tab and how many conditional format rules it has: what a new look has to drop first."""
         sheet_id = self.tabs()[title]["id"]
-        data = self.call("GET", "", {"fields": "sheets(properties.sheetId,bandedRanges.bandedRangeId,conditionalFormats.ranges)"})
+        data = self.call(
+            "GET",
+            "",
+            {
+                "fields": "sheets(properties.sheetId,bandedRanges.bandedRangeId,conditionalFormats.ranges)"
+            },
+        )
         for s in data.get("sheets", []):
             if s["properties"]["sheetId"] == sheet_id:
-                return [b["bandedRangeId"] for b in s.get("bandedRanges", [])], len(s.get("conditionalFormats", []))
+                return [b["bandedRangeId"] for b in s.get("bandedRanges", [])], len(
+                    s.get("conditionalFormats", [])
+                )
         return [], 0
 
     def batch_update(self, requests: list[dict]) -> None:
@@ -234,16 +320,25 @@ class Sheets:
         Rows after the last filled one are not returned, nor the cells after the last filled one of a row.
         """
         params = {"valueRenderOption": "UNFORMATTED_VALUE"}
-        return self.call("GET", f"/values/{urllib.parse.quote(rng, safe='')}", params).get("values", [])
+        return self.call("GET", f"/values/{urllib.parse.quote(rng, safe='')}", params).get(
+            "values", []
+        )
 
     def write_many(self, data: list[tuple[str, list[list]]], formulas: bool = False) -> None:
         """Write several ranges in one call. RAW by default; `formulas` writes USER_ENTERED, for formulas the monitor builds."""
         if not data:
             return
-        self.call("POST", "/values:batchUpdate", body={
-            "valueInputOption": "USER_ENTERED" if formulas else "RAW",
-            "data": [{"range": rng, "majorDimension": "ROWS", "values": values} for rng, values in data],
-        })
+        self.call(
+            "POST",
+            "/values:batchUpdate",
+            body={
+                "valueInputOption": "USER_ENTERED" if formulas else "RAW",
+                "data": [
+                    {"range": rng, "majorDimension": "ROWS", "values": values}
+                    for rng, values in data
+                ],
+            },
+        )
 
     def write(self, rng: str, values: list[list], formulas: bool = False) -> None:
         """Write one range."""

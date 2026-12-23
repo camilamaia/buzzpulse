@@ -18,14 +18,29 @@ FORUM = "meta.discourse.org"
 
 
 def post(n: int, topic_id: int = 10, **over: object) -> dict:
-    p = {"id": n, "topic_id": topic_id, "post_number": n, "username": "ann", "name": "Ann", "blurb": f"<b>acme</b> post {n}",
-         "created_at": "2026-12-22T10:00:00.000Z", "like_count": 2}
+    p = {
+        "id": n,
+        "topic_id": topic_id,
+        "post_number": n,
+        "username": "ann",
+        "name": "Ann",
+        "blurb": f"<b>acme</b> post {n}",
+        "created_at": "2026-12-22T10:00:00.000Z",
+        "like_count": 2,
+    }
     p.update(over)
     return p
 
 
 def topic(topic_id: int = 10, **over: object) -> dict:
-    t = {"id": topic_id, "slug": "acme-thread", "title": "Acme thread", "views": 100, "posts_count": 4, "like_count": 9}
+    t = {
+        "id": topic_id,
+        "slug": "acme-thread",
+        "title": "Acme thread",
+        "views": 100,
+        "posts_count": 4,
+        "like_count": 9,
+    }
     t.update(over)
     return t
 
@@ -45,20 +60,29 @@ def test_forums_are_empty_unless_configured(monkeypatch):
 
 def test_get_asks_for_json_on_the_forum(api):
     get(FORUM, "/search.json", q="acme")
-    api.assert_called_once_with("https://meta.discourse.org/search.json?q=acme", headers={"Accept": "application/json"})
+    api.assert_called_once_with(
+        "https://meta.discourse.org/search.json?q=acme", headers={"Accept": "application/json"}
+    )
 
 
 def test_search_attaches_the_topic_of_each_post(api):
     api.return_value = {"posts": [post(1)], "topics": [topic()]}
     assert search(FORUM, "acme", SINCE) == [{"forum": FORUM, "post": post(1), "topic": topic()}]
-    assert api.call_args.args[0] == "https://meta.discourse.org/search.json?q=acme+after%3A2026-12-14+order%3Alatest"
+    assert (
+        api.call_args.args[0]
+        == "https://meta.discourse.org/search.json?q=acme+after%3A2026-12-14+order%3Alatest"
+    )
 
 
 def test_search_fetches_a_topic_the_search_left_without_views(api):
-    api.side_effect = [{"posts": [post(1), post(2)], "topics": [{"id": 10, "slug": "s"}]},
-                       {"views": 5, "posts_count": 2, "like_count": 1, "slug": "s", "title": "T"}]
+    api.side_effect = [
+        {"posts": [post(1), post(2)], "topics": [{"id": 10, "slug": "s"}]},
+        {"views": 5, "posts_count": 2, "like_count": 1, "slug": "s", "title": "T"},
+    ]
     found = search(FORUM, "acme", SINCE)
-    assert [r["topic"] for r in found] == [{"id": 10, "slug": "s", "views": 5, "posts_count": 2, "like_count": 1, "title": "T"}] * 2
+    assert [r["topic"] for r in found] == [
+        {"id": 10, "slug": "s", "views": 5, "posts_count": 2, "like_count": 1, "title": "T"}
+    ] * 2
     assert api.call_count == 2  # the second post reuses the fetched topic
     assert api.call_args_list[1].args[0] == "https://meta.discourse.org/t/10.json"
 
@@ -80,24 +104,39 @@ def test_normalize_maps_the_post_and_its_topic_into_the_record():
     assert m["url"] == "https://meta.discourse.org/t/acme-thread/10/3"
     assert (m["author"], m["handle"], m["text"]) == ("Ann", "ann@meta.discourse.org", "acme post 3")
     assert (m["likes"], m["comments"], m["views"]) == (2, 3, 100)
-    assert m["extra"] == {"forum": FORUM, "topic_title": "Acme thread", "topic_id": 10, "post_number": 3, "is_topic_start": False}
+    assert m["extra"] == {
+        "forum": FORUM,
+        "topic_title": "Acme thread",
+        "topic_id": 10,
+        "post_number": 3,
+        "is_topic_start": False,
+    }
 
 
 def test_normalize_without_a_topic_has_no_views_and_no_replies():
     m = normalize({"forum": FORUM, "post": post(1, name=None), "topic": {}})
     assert (m["url"], m["author"], m["comments"], m["views"], m["extra"]["is_topic_start"]) == (
-        "https://meta.discourse.org/t/topic/10/1", "ann", 0, None, True)
+        "https://meta.discourse.org/t/topic/10/1",
+        "ann",
+        0,
+        None,
+        True,
+    )
 
 
 def test_fetch_keeps_a_post_whose_text_or_topic_title_names_the_topic_since_the_date(monkeypatch):
     monkeypatch.setenv("DISCOURSE_FORUMS", FORUM)
-    monkeypatch.setattr(discourse, "search", lambda forum, q, since: [
-        {"forum": forum, "post": post(1), "topic": topic()},
-        {"forum": forum, "post": post(1), "topic": topic()},
-        {"forum": forum, "post": post(2, blurb="nothing"), "topic": topic(title="Acme thread")},
-        {"forum": forum, "post": post(3, blurb="nothing"), "topic": topic(title="Other")},
-        {"forum": forum, "post": post(4, created_at="2026-12-01T00:00:00Z"), "topic": topic()},
-    ])
+    monkeypatch.setattr(
+        discourse,
+        "search",
+        lambda forum, q, since: [
+            {"forum": forum, "post": post(1), "topic": topic()},
+            {"forum": forum, "post": post(1), "topic": topic()},
+            {"forum": forum, "post": post(2, blurb="nothing"), "topic": topic(title="Acme thread")},
+            {"forum": forum, "post": post(3, blurb="nothing"), "topic": topic(title="Other")},
+            {"forum": forum, "post": post(4, created_at="2026-12-01T00:00:00Z"), "topic": topic()},
+        ],
+    )
     mentions = fetch(SINCE, ["acme"], re.compile("acme", re.I))
     assert [m["extra"]["post_number"] for m in mentions] == [1, 2]
 
@@ -115,4 +154,6 @@ def test_the_command_adds_the_forum_arguments_to_the_configured_forums(monkeypat
     fetches = Mock(return_value=[])
     monkeypatch.setattr(discourse, "fetch", fetches)
     _fetch_for(topic, SINCE, argparse.Namespace(forum=["extra.example"]))
-    fetches.assert_called_once_with(SINCE, topic.discourse, topic.pattern, ["configured.example", "extra.example"])
+    fetches.assert_called_once_with(
+        SINCE, topic.discourse, topic.pattern, ["configured.example", "extra.example"]
+    )

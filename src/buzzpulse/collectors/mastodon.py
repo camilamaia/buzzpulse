@@ -23,7 +23,17 @@ from buzzpulse.collectors.text import one_line, strip_html
 from buzzpulse.env import env_list
 from buzzpulse.errors import FetchError
 
-__all__ = ["DEFAULT_INSTANCES", "TABLE", "fetch", "get", "instances", "main", "normalize", "status_text", "tag_timeline"]
+__all__ = [
+    "DEFAULT_INSTANCES",
+    "TABLE",
+    "fetch",
+    "get",
+    "instances",
+    "main",
+    "normalize",
+    "status_text",
+    "tag_timeline",
+]
 
 # MASTODON_INSTANCES overrides. Some instances (infosec.exchange, mstdn.social, hachyderm.io) require
 # login on the hashtag timeline (422); their posts arrive federated through the others.
@@ -37,7 +47,9 @@ def instances() -> tuple[str, ...]:
 
 def get(instance: str, path: str, **params) -> list | dict:
     """GET an API path on an instance and return its JSON."""
-    return get_json(f"https://{instance}{path}" + (f"?{urllib.parse.urlencode(params)}" if params else ""))
+    return get_json(
+        f"https://{instance}{path}" + (f"?{urllib.parse.urlencode(params)}" if params else "")
+    )
 
 
 def tag_timeline(instance: str, tag: str, since: datetime) -> list[dict]:
@@ -49,7 +61,12 @@ def tag_timeline(instance: str, tag: str, since: datetime) -> list[dict]:
     out, max_id = [], None
     while True:
         try:
-            page = get(instance, f"/api/v1/timelines/tag/{tag}", limit=40, **({"max_id": max_id} if max_id else {}))
+            page = get(
+                instance,
+                f"/api/v1/timelines/tag/{tag}",
+                limit=40,
+                **({"max_id": max_id} if max_id else {}),
+            )
         except FetchError as e:
             print(f"{instance} #{tag}: {e}", file=sys.stderr)
             return out
@@ -72,7 +89,11 @@ def status_text(content: str) -> str:
 def normalize(s: dict) -> dict:
     """Convert an API status into the collectors' normalized record."""
     acct = s["account"]
-    handle = acct["acct"] if "@" in acct["acct"] else f"{acct['acct']}@{urllib.parse.urlparse(acct['url']).netloc}"
+    handle = (
+        acct["acct"]
+        if "@" in acct["acct"]
+        else f"{acct['acct']}@{urllib.parse.urlparse(acct['url']).netloc}"
+    )
     return {
         "source": "mastodon",
         "url": s.get("url") or s.get("uri"),
@@ -108,8 +129,16 @@ def fetch(since: datetime, tags: Sequence[str], pattern: re.Pattern) -> list[dic
 TABLE = cli.Table(
     noun="posts",
     columns=("Author", "Followers", "Likes", "Reposts", "Replies", "Date", "Text", "Link"),
-    cells=lambda m: (m["handle"], m["author_followers"], m["likes"], m["reposts"], m["comments"], m["posted_at"][:10],
-                     one_line(m["text"], 90), m["url"]),
+    cells=lambda m: (
+        m["handle"],
+        m["author_followers"],
+        m["likes"],
+        m["reposts"],
+        m["comments"],
+        m["posted_at"][:10],
+        one_line(m["text"], 90),
+        m["url"],
+    ),
     sort_key=lambda m: (m["author_followers"], m["likes"]),
 )
 

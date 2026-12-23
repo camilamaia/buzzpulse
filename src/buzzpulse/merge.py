@@ -7,7 +7,17 @@ from collections import Counter
 from datetime import datetime
 
 from buzzpulse.clock import cell_time, zone
-from buzzpulse.rows import FIRST_ROW, FOLLOWERS, KEY, NEWS_SOURCES, POSTED, SCORE, SOURCE, TEXT, metric_cells
+from buzzpulse.rows import (
+    FIRST_ROW,
+    FOLLOWERS,
+    KEY,
+    NEWS_SOURCES,
+    POSTED,
+    SCORE,
+    SOURCE,
+    TEXT,
+    metric_cells,
+)
 
 __all__ = ["caption_for", "merge", "norm", "per_source", "title_key"]
 
@@ -54,8 +64,12 @@ def merge(rows: list[list], mentions: list[dict]) -> tuple[list[dict], dict[int,
             if m["source"] == "x":
                 continue
             fresh = metric_cells(m)
-            current = row[FOLLOWERS:TEXT + 1]
-            if any(norm(a) != norm(b) for i, (a, b) in enumerate(zip(current, fresh, strict=True)) if i != SCORE - FOLLOWERS):
+            current = row[FOLLOWERS : TEXT + 1]
+            if any(
+                norm(a) != norm(b)
+                for i, (a, b) in enumerate(zip(current, fresh, strict=True))
+                if i != SCORE - FOLLOWERS
+            ):
                 updates[n] = fresh
             continue
         if m["source"] in NEWS_SOURCES:

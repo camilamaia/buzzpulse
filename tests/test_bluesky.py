@@ -14,12 +14,18 @@ from buzzpulse.errors import FetchError
 SINCE = datetime(2026, 12, 15, tzinfo=UTC)
 
 
-def post(n: int, did: str = "did:plc:ann", handle: str = "ann.bsky.social", **record: object) -> dict:
+def post(
+    n: int, did: str = "did:plc:ann", handle: str = "ann.bsky.social", **record: object
+) -> dict:
     return {
-        "uri": f"at://{did}/app.bsky.feed.post/{n}", "indexedAt": "2026-12-22T10:00:00.000Z",
+        "uri": f"at://{did}/app.bsky.feed.post/{n}",
+        "indexedAt": "2026-12-22T10:00:00.000Z",
         "author": {"did": did, "handle": handle, "displayName": "Ann"},
         "record": {"text": f"post {n}", "createdAt": "2026-12-22T09:00:00.000Z", **record},
-        "likeCount": 1, "repostCount": 2, "quoteCount": 3, "replyCount": 4,
+        "likeCount": 1,
+        "repostCount": 2,
+        "quoteCount": 3,
+        "replyCount": 4,
     }
 
 
@@ -34,7 +40,9 @@ def api(monkeypatch) -> Mock:
 def test_get_calls_the_method_with_its_parameters_and_retries(api):
     api.return_value = {"ok": True}
     assert get("app.bsky.actor.getProfiles", actors=["a", "b"]) == {"ok": True}
-    api.assert_called_once_with("https://api.bsky.app/xrpc/app.bsky.actor.getProfiles?actors=a&actors=b", attempts=3)
+    api.assert_called_once_with(
+        "https://api.bsky.app/xrpc/app.bsky.actor.getProfiles?actors=a&actors=b", attempts=3
+    )
 
 
 def test_search_pages_with_the_cursor_until_the_last_page(api):
@@ -58,7 +66,10 @@ def test_search_raises_when_the_first_page_fails(api):
 
 
 def test_search_keeps_the_newest_posts_when_the_next_page_is_refused(api, capsys):
-    api.side_effect = [{"posts": [post(1)], "cursor": "c1"}, FetchError("HTTP 403 forbidden by administrative rules")]
+    api.side_effect = [
+        {"posts": [post(1)], "cursor": "c1"},
+        FetchError("HTTP 403 forbidden by administrative rules"),
+    ]
     assert [p["uri"] for p in search(SINCE, q="acme")] == [post(1)["uri"]]
     assert "bluesky acme: kept the newest 1, next page refused: HTTP 403" in capsys.readouterr().err
 
@@ -77,7 +88,10 @@ def test_followers_by_did_asks_in_batches_of_25(api):
 
 def test_embed_text_gathers_links_cards_and_alt_texts():
     record = {
-        "embed": {"external": {"uri": "https://acme.io", "title": "Acme", "description": "cloud"}, "images": [{"alt": "logo"}]},
+        "embed": {
+            "external": {"uri": "https://acme.io", "title": "Acme", "description": "cloud"},
+            "images": [{"alt": "logo"}],
+        },
         "facets": [{"features": [{"uri": "https://acme.io/x", "$type": "link"}]}],
     }
     assert embed_text(record) == "https://acme.io Acme cloud logo https://acme.io/x"
@@ -93,7 +107,13 @@ def test_normalize_maps_the_post_into_the_record():
     assert (m["author"], m["handle"], m["author_followers"]) == ("Ann", "@ann.bsky.social", 9)
     assert (m["text"], m["posted_at"]) == ("post 1", "2026-12-22T09:00:00.000Z")
     assert (m["likes"], m["reposts"], m["comments"], m["views"]) == (1, 5, 4, None)
-    assert m["extra"] == {"did": "did:plc:ann", "uri": post(1)["uri"], "is_reply": True, "langs": ["en"], "embed_text": ""}
+    assert m["extra"] == {
+        "did": "did:plc:ann",
+        "uri": post(1)["uri"],
+        "is_reply": True,
+        "langs": ["en"],
+        "embed_text": "",
+    }
 
 
 def test_normalize_falls_back_to_the_handle_and_the_index_time():
@@ -101,7 +121,11 @@ def test_normalize_falls_back_to_the_handle_and_the_index_time():
     p["author"].pop("displayName")
     p["record"].pop("createdAt")
     m = normalize(p, {})
-    assert (m["author"], m["posted_at"], m["author_followers"]) == ("ann.bsky.social", "2026-12-22T10:00:00.000Z", 0)
+    assert (m["author"], m["posted_at"], m["author_followers"]) == (
+        "ann.bsky.social",
+        "2026-12-22T10:00:00.000Z",
+        0,
+    )
 
 
 def test_fetch_searches_every_query_and_the_domain_once_each_post(api):
@@ -110,7 +134,12 @@ def test_fetch_searches_every_query_and_the_domain_once_each_post(api):
             return {"posts": [post(2), post(3, did="did:plc:bob")]}
         if "searchPosts" in url:
             return {"posts": [post(1), post(2)]}
-        return {"profiles": [{"did": "did:plc:ann", "followersCount": 9}, {"did": "did:plc:bob", "followersCount": 1}]}
+        return {
+            "profiles": [
+                {"did": "did:plc:ann", "followersCount": 9},
+                {"did": "did:plc:bob", "followersCount": 1},
+            ]
+        }
 
     api.side_effect = answer
     mentions = fetch(SINCE, ["acme", "acme.io"], domain="acme.io")

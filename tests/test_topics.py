@@ -26,8 +26,13 @@ def test_single_topic_defaults(monkeypatch):
 
 
 def test_single_topic_overrides(make_topic):
-    topic = make_topic(PATTERN=r"acme\s*io", HEADLINE=r"\bacme\b", HASHTAGS="acmeio, acme_io", NEWS_TERMS="acme inc",
-                       SLACK_WEBHOOK_URL="https://hooks.slack.com/services/x")
+    topic = make_topic(
+        PATTERN=r"acme\s*io",
+        HEADLINE=r"\bacme\b",
+        HASHTAGS="acmeio, acme_io",
+        NEWS_TERMS="acme inc",
+        SLACK_WEBHOOK_URL="https://hooks.slack.com/services/x",
+    )
     assert topic.pattern.pattern == r"acme\s*io"
     assert topic.headline.pattern == r"\bacme\b"
     assert topic.mastodon == ("acmeio", "acme_io")
@@ -48,7 +53,11 @@ def test_several_topics_use_prefixes_and_shared_defaults(monkeypatch):
     acme, globex = load_topics()
     assert prefix_of("globex-eu") == "TOPIC_GLOBEX_EU_"
     assert (acme.name, acme.tab, acme.slack_channel_id) == ("acme", "All mentions", "C1")
-    assert (globex.name, globex.tab, globex.slack_channel_id) == ("globex-eu", "Globex-eu mentions", "C2")
+    assert (globex.name, globex.tab, globex.slack_channel_id) == (
+        "globex-eu",
+        "Globex-eu mentions",
+        "C2",
+    )
     assert acme.exclude.search("Acme  Corp")
     assert globex.exclude is None
 
@@ -58,7 +67,11 @@ def test_several_topics_use_prefixes_and_shared_defaults(monkeypatch):
     [
         pytest.param({}, "TERMS is not set", id="no-terms"),
         pytest.param({"TOPICS": "a,a", "TOPIC_A_TERMS": "x"}, "repeats", id="a-topic-twice"),
-        pytest.param({"TOPICS": "Bad Name", "TOPIC_BAD_NAME_TERMS": "x"}, "topic name", id="a-name-with-a-space"),
+        pytest.param(
+            {"TOPICS": "Bad Name", "TOPIC_BAD_NAME_TERMS": "x"},
+            "topic name",
+            id="a-name-with-a-space",
+        ),
         pytest.param({"TERMS": "x", "PATTERN": "("}, "bad regex", id="a-bad-pattern"),
     ],
 )

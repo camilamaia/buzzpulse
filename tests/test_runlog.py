@@ -7,14 +7,26 @@ from buzzpulse.runlog import LOG_HEADER, LOG_ROWS, log_run
 from buzzpulse.style import LOG as LOG_STYLE, style_requests
 from tests.fakes import FakeSheet
 
-LOG = {"seconds": 1.5, "found": 3, "new": 1, "refreshed": 0, "rows": 10, "sent": 1, "per_source": "bluesky 3", "errors": ["a: down", "b: slow"]}
+LOG = {
+    "seconds": 1.5,
+    "found": 3,
+    "new": 1,
+    "refreshed": 0,
+    "rows": 10,
+    "sent": 1,
+    "per_source": "bluesky 3",
+    "errors": ["a: down", "b: slow"],
+}
 ROW = ["2026-12-22 12:00:00", "mentions", 1.5, 3, 1, 0, 10, 1, "bluesky 3", "a: down; b: slow"]
 
 
 def test_log_run_starts_the_tab_with_the_header(topic, sheet, frozen_now):
     log_run(sheet, topic, LOG)
     assert "Log" in sheet.tabs()
-    assert sheet.calls == [("batch_update", style_requests(sheet.tabs()["Log"]["id"], LOG_STYLE)), ("ensure_rows", "Log", 2)]
+    assert sheet.calls == [
+        ("batch_update", style_requests(sheet.tabs()["Log"]["id"], LOG_STYLE)),
+        ("ensure_rows", "Log", 2),
+    ]
     assert sheet.written == [("'Log'!A1:J1", [with_tz(LOG_HEADER)]), ("'Log'!A2:J2", [ROW])]
 
 

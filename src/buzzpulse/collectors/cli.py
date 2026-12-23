@@ -44,9 +44,16 @@ def print_table(mentions: list[dict], table: Table, since: datetime) -> None:
         print("| " + " | ".join(str(c) for c in table.cells(m)) + " |")
 
 
-def run(doc: str | None, fetch: Fetch, table: Table, add_arguments: Callable[[argparse.ArgumentParser], None] | None = None) -> None:
+def run(
+    doc: str | None,
+    fetch: Fetch,
+    table: Table,
+    add_arguments: Callable[[argparse.ArgumentParser], None] | None = None,
+) -> None:
     """Parse the arguments, fetch for the topic and print. Exit with the message on a FetchError, with 130 on Ctrl-C."""
-    ap = argparse.ArgumentParser(description=doc, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=doc, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--since", help="earliest date, YYYY-MM-DD (default: 7 days ago)")
     ap.add_argument("--topic", help="topic of TOPICS whose terms to search (default: the first)")
     if add_arguments is not None:

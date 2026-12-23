@@ -7,7 +7,11 @@ from pathlib import Path
 
 __all__ = ["TABS", "env_list", "load_dotenv", "tab_name"]
 
-TABS = {"overview": ("SHEET_OVERVIEW_TAB", "Overview"), "log": ("SHEET_LOG_TAB", "Log"), "state": ("SHEET_STATE_TAB", "State")}
+TABS = {
+    "overview": ("SHEET_OVERVIEW_TAB", "Overview"),
+    "log": ("SHEET_LOG_TAB", "Log"),
+    "state": ("SHEET_STATE_TAB", "State"),
+}
 
 
 def load_dotenv(path: Path = Path(".env")) -> None:
@@ -20,7 +24,12 @@ def load_dotenv(path: Path = Path(".env")) -> None:
             continue
         key, value = line.split("=", 1)
         value = value.strip()
-        if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"" and value[0] not in value[1:-1]:
+        if (
+            len(value) >= 2
+            and value[0] == value[-1]
+            and value[0] in "'\""
+            and value[0] not in value[1:-1]
+        ):
             value = value[1:-1]  # one quoted value; a list of quoted terms keeps every quote
         os.environ.setdefault(key.strip(), value)
 

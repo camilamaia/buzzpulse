@@ -37,7 +37,9 @@ class Slack:
         self.token = os.environ.get("SLACK_BOT_TOKEN") or os.environ.get("SLACK_USER_TOKEN")
         self.channel = channel
         self.webhook = webhook
-        self.format = "mrkdwn" if self.token else format_for(webhook)  # what the destination renders
+        self.format = (
+            "mrkdwn" if self.token else format_for(webhook)
+        )  # what the destination renders
         if not (webhook or (self.token and channel)):
             raise SlackError(
                 "set SLACK_WEBHOOK_URL, or SLACK_BOT_TOKEN (or SLACK_USER_TOKEN) and SLACK_CHANNEL_ID, "
@@ -48,8 +50,16 @@ class Slack:
         """Send one message; waits out Retry-After on 429."""
         if self.token:
             url = "https://slack.com/api/chat.postMessage"
-            payload = {"channel": self.channel, "text": text, "unfurl_links": unfurl, "unfurl_media": unfurl}
-            headers = {"Authorization": f"Bearer {self.token}", "Content-Type": "application/json; charset=utf-8"}
+            payload = {
+                "channel": self.channel,
+                "text": text,
+                "unfurl_links": unfurl,
+                "unfurl_media": unfurl,
+            }
+            headers = {
+                "Authorization": f"Bearer {self.token}",
+                "Content-Type": "application/json; charset=utf-8",
+            }
         else:
             url = self.webhook
             payload = {"text": text, "unfurl_links": unfurl, "unfurl_media": unfurl}

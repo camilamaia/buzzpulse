@@ -14,23 +14,78 @@ from datetime import UTC, datetime
 from buzzpulse.clock import local_time, now_iso, with_tz
 
 __all__ = [
-    "AUTHOR", "FIRST_ROW", "FOLLOWERS", "FOUND", "HANDLE", "HEADER", "KEY", "LAST_COL", "LIKES", "NEWS_SOURCES", "POSTED",
-    "REPLIES", "REPOSTS", "SCORE", "SENT", "SOURCE", "TEXT", "URL", "VIEWS",
-    "handle_formula", "header", "metric_cells", "num", "pad", "profile_url", "row_record", "score", "score_formula", "to_row",
+    "AUTHOR",
+    "FIRST_ROW",
+    "FOLLOWERS",
+    "FOUND",
+    "HANDLE",
+    "HEADER",
+    "KEY",
+    "LAST_COL",
+    "LIKES",
+    "NEWS_SOURCES",
+    "POSTED",
+    "REPLIES",
+    "REPOSTS",
+    "SCORE",
+    "SENT",
+    "SOURCE",
+    "TEXT",
+    "URL",
+    "VIEWS",
+    "handle_formula",
+    "header",
+    "metric_cells",
+    "num",
+    "pad",
+    "profile_url",
+    "row_record",
+    "score",
+    "score_formula",
+    "to_row",
 ]
 
 FIRST_ROW = 3  # row 1 caption, row 2 header
 HEADER = [  # {tz} is the label of TIMEZONE
-    "Found at ({tz})", "Posted at ({tz})", "Source", "Author", "Handle", "Followers",
-    "Likes", "Reposts", "Replies", "Views", "Score", "Text", "URL", "Key", "Slack sent ({tz})",
+    "Found at ({tz})",
+    "Posted at ({tz})",
+    "Source",
+    "Author",
+    "Handle",
+    "Followers",
+    "Likes",
+    "Reposts",
+    "Replies",
+    "Views",
+    "Score",
+    "Text",
+    "URL",
+    "Key",
+    "Slack sent ({tz})",
 ]
-FOUND, POSTED, SOURCE, AUTHOR, HANDLE, FOLLOWERS, LIKES, REPOSTS, REPLIES, VIEWS, SCORE, TEXT, URL, KEY, SENT = range(15)
+(
+    FOUND,
+    POSTED,
+    SOURCE,
+    AUTHOR,
+    HANDLE,
+    FOLLOWERS,
+    LIKES,
+    REPOSTS,
+    REPLIES,
+    VIEWS,
+    SCORE,
+    TEXT,
+    URL,
+    KEY,
+    SENT,
+) = range(15)
 LAST_COL = "O"
 NEWS_SOURCES = {"googlenews", "bingnews"}
 
 
 def score_formula(sep: str = ",", dec: str = ".") -> str:
-    """The score() formula for K3, computed by the spreadsheet for the whole column with NOW() instead of 'today'.
+    """Build the score() formula for K3, computed by the spreadsheet for the whole column with NOW() instead of 'today'.
 
     `sep` and `dec` are the argument and decimal separators of the spreadsheet's
     locale (Sheets.formula_separators()): "," and "." in en_US, ";" and "," in pt_BR.
@@ -50,7 +105,12 @@ def header() -> list[str]:
 def score(m: dict) -> float:
     """log10(followers+1)*1.5 + log10(engagement+1) - days/7; the spreadsheet computes the same in column K."""
     followers = m.get("author_followers") or 0
-    engagement = (m.get("likes") or 0) + 2 * (m.get("comments") or 0) + 3 * (m.get("reposts") or 0) + (m.get("views") or 0) / 100
+    engagement = (
+        (m.get("likes") or 0)
+        + 2 * (m.get("comments") or 0)
+        + 3 * (m.get("reposts") or 0)
+        + (m.get("views") or 0) / 100
+    )
     posted = datetime.fromisoformat(m["posted_at"].replace("Z", "+00:00"))
     days = max((datetime.now(UTC) - posted).total_seconds() / 86400, 0)
     return round(math.log10(followers + 1) * 1.5 + math.log10(engagement + 1) - days / 7, 2)
@@ -101,8 +161,15 @@ def num(v: object) -> object:
 
 def metric_cells(m: dict) -> list:
     """Columns F:L of a mention: followers, likes, reposts, replies, views, K left to the formula (None is not written), text."""
-    return [num(m.get("author_followers")), num(m.get("likes")), num(m.get("reposts")), num(m.get("comments")), num(m.get("views")),
-            None, (m.get("text") or "")[:300]]
+    return [
+        num(m.get("author_followers")),
+        num(m.get("likes")),
+        num(m.get("reposts")),
+        num(m.get("comments")),
+        num(m.get("views")),
+        None,
+        (m.get("text") or "")[:300],
+    ]
 
 
 def to_row(m: dict) -> list:
@@ -139,4 +206,4 @@ def row_record(row: list) -> dict:
 
 def pad(row: Sequence) -> list:
     """Fill a row read from the tab to A:O."""
-    return (list(row) + [""] * len(HEADER))[:len(HEADER)]
+    return (list(row) + [""] * len(HEADER))[: len(HEADER)]

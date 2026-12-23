@@ -49,17 +49,24 @@ Collector = Callable[[datetime], list[dict]]
 
 # ---------------------------------------------------------------- collection
 
+
 def collectors_for(topic: Topic) -> dict[str, Collector]:
     """Bind the keyless collectors to the topic's terms and pattern, by source name."""
     found: dict[str, Collector] = {
         "bluesky": partial(bluesky.fetch, queries=topic.bluesky, domain=topic.bluesky_domain),
         "hackernews": partial(hackernews.fetch, queries=topic.hackernews, pattern=topic.pattern),
-        "googlenews": partial(googlenews.fetch, queries=topic.news, relevant=topic.headline, pattern=topic.pattern),
-        "bingnews": partial(bingnews.fetch, queries=topic.news, relevant=topic.headline, pattern=topic.pattern),
+        "googlenews": partial(
+            googlenews.fetch, queries=topic.news, relevant=topic.headline, pattern=topic.pattern
+        ),
+        "bingnews": partial(
+            bingnews.fetch, queries=topic.news, relevant=topic.headline, pattern=topic.pattern
+        ),
         "mastodon": partial(mastodon.fetch, tags=topic.mastodon, pattern=topic.pattern),
     }
     if discourse.forums():  # DISCOURSE_FORUMS empty: nothing to search
-        found["discourse"] = partial(discourse.fetch, queries=topic.discourse, pattern=topic.pattern)
+        found["discourse"] = partial(
+            discourse.fetch, queries=topic.discourse, pattern=topic.pattern
+        )
     return found
 
 
@@ -110,13 +117,19 @@ def excluded(topic: Topic, m: dict) -> bool:
     """
     if topic.exclude is None:
         return False
-    return bool(topic.exclude.search(f"{m.get('text') or ''} {(m.get('extra') or {}).get('embed_text') or ''}"))
+    return bool(
+        topic.exclude.search(
+            f"{m.get('text') or ''} {(m.get('extra') or {}).get('embed_text') or ''}"
+        )
+    )
 
 
 def collect(topic: Topic, since: datetime, state: State | None) -> tuple[list[dict], list[str]]:
     """Run every collector for the topic, and the X scan when `state` is given. Return (mentions, errors); a failing collector does not end the run."""
     mentions, errors = [], []
-    sources: dict[str, Callable[[], list[dict]]] = {name: partial(fetch, since) for name, fetch in collectors_for(topic).items()}
+    sources: dict[str, Callable[[], list[dict]]] = {
+        name: partial(fetch, since) for name, fetch in collectors_for(topic).items()
+    }
     if state is not None:
         sources["x"] = partial(poll_x, topic, state)
     for name, fetch in sources.items():
@@ -132,11 +145,28 @@ def collect(topic: Topic, since: datetime, state: State | None) -> tuple[list[di
 
 # ---------------------------------------------------------------- a run
 
-def run_topic(topic: Topic, sheet: Sheets | None, slack: Slack | None, state: State | None, since: datetime,
-              dry_run: bool, slack_since: datetime | None, label: str | None) -> dict:
+
+def run_topic(
+    topic: Topic,
+    sheet: Sheets | None,
+    slack: Slack | None,
+    state: State | None,
+    since: datetime,
+    dry_run: bool,
+    slack_since: datetime | None,
+    label: str | None,
+) -> dict:
     """Collect, update the tab and send to Slack for one topic. Return the numbers for the log; an error ends up in them."""
     started = time.monotonic()
-    log = {"found": 0, "new": 0, "refreshed": 0, "rows": 0, "sent": 0, "per_source": "", "errors": []}
+    log = {
+        "found": 0,
+        "new": 0,
+        "refreshed": 0,
+        "rows": 0,
+        "sent": 0,
+        "per_source": "",
+        "errors": [],
+    }
     try:
         mentions, errors = collect(topic, since, state)
         log["found"], log["errors"] = len(mentions), errors
@@ -144,12 +174,25 @@ def run_topic(topic: Topic, sheet: Sheets | None, slack: Slack | None, state: St
         new, updates = merge(rows, mentions)
         all_rows = rows + [to_row(m) for m in new]
         counts = per_source(all_rows, since)
-        log.update(new=len(new), refreshed=len(updates), rows=len(all_rows), per_source=" · ".join(f"{k} {v}" for k, v in sorted(counts.items())))
+        log.update(
+            new=len(new),
+            refreshed=len(updates),
+            rows=len(all_rows),
+            per_source=" · ".join(f"{k} {v}" for k, v in sorted(counts.items())),
+        )
         print(f"  {len(new)} new, {len(updates)} refreshed, {len(all_rows)} rows in the tab")
         if dry_run:
             show_dry_run(caption_for(counts, len(all_rows), len(new)), new)
         else:
-            write_tab(sheet, topic, has_header, caption_for(counts, len(all_rows), len(new)), updates, new, FIRST_ROW + len(rows))  # type: ignore[arg-type]
+            write_tab(
+                sheet,
+                topic,
+                has_header,
+                caption_for(counts, len(all_rows), len(new)),
+                updates,
+                new,
+                FIRST_ROW + len(rows),
+            )  # type: ignore[arg-type]
             if state is not None:
                 state.flush()  # the X cursor moves once the posts are in the tab
         if slack is not None or dry_run:
@@ -165,24 +208,39 @@ def show_dry_run(caption: str, new: list[dict]) -> None:
     """Print what a run would write: the caption and the 15 best new rows."""
     print(f"\n  {caption}")
     for m in sorted(new, key=score, reverse=True)[:15]:
-        cells = to_row(m)[:URL + 1]
+        cells = to_row(m)[: URL + 1]
         cells[SCORE] = score(m)  # in the tab the formula computes it
         print("  " + " | ".join(" ".join(str(c).split())[:60] for c in cells if c != ""))
     print()
 
 
-def run_once(topics: Sequence[Topic], sheet: Sheets | None, slacks: dict[str, Slack], days: int, with_x: bool,
-             dry_run: bool, slack_since: datetime | None) -> None:
+def run_once(
+    topics: Sequence[Topic],
+    sheet: Sheets | None,
+    slacks: dict[str, Slack],
+    days: int,
+    with_x: bool,
+    dry_run: bool,
+    slack_since: datetime | None,
+) -> None:
     """One run over every topic, then the readers' note."""
     since = datetime.now(UTC) - timedelta(days=days)
     print(f"{datetime.now().strftime('%H:%M:%S')} collecting since {since.date()}")
     state = State(sheet) if sheet is not None and with_x else None
-    readers = Counter(t.slack_webhook or t.slack_channel_id for t in topics if t.slack)  # topics per Slack destination
+    readers = Counter(
+        t.slack_webhook or t.slack_channel_id for t in topics if t.slack
+    )  # topics per Slack destination
     for topic in topics:
         print(f"{topic.name}:")
-        shared = readers[topic.slack_webhook or topic.slack_channel_id] > 1 or (dry_run and len(topics) > 1)
-        label = topic.name if shared else None  # topics sharing a channel: say which one a message is about
-        log = run_topic(topic, sheet, slacks.get(topic.name), state, since, dry_run, slack_since, label)
+        shared = readers[topic.slack_webhook or topic.slack_channel_id] > 1 or (
+            dry_run and len(topics) > 1
+        )
+        label = (
+            topic.name if shared else None
+        )  # topics sharing a channel: say which one a message is about
+        log = run_topic(
+            topic, sheet, slacks.get(topic.name), state, since, dry_run, slack_since, label
+        )
         if sheet is not None and not dry_run:
             try:
                 log_run(sheet, topic, log)

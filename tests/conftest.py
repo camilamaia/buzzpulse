@@ -15,11 +15,36 @@ from buzzpulse.topics import Topic, load_topics
 from tests.fakes import FakeSheet, FakeSlack
 
 VARS = {
-    "TOPICS", "TERMS", "PATTERN", "HEADLINE", "EXCLUDE", "HASHTAGS", "DOMAIN", "X_QUERY", "X_START_TIME", "X_BEARER_TOKEN",
-    "SHEET_TAB", "SHEET_OVERVIEW_TAB", "SHEET_LOG_TAB", "SHEET_STATE_TAB", "SPREADSHEET_ID",
-    "SLACK_CHANNEL_ID", "SLACK_WEBHOOK_URL", "SLACK_CHANNEL_NAME", "SLACK_BOT_TOKEN", "SLACK_USER_TOKEN",
-    "BLUESKY_TERMS", "HACKERNEWS_TERMS", "NEWS_TERMS", "DISCOURSE_TERMS", "TIMEZONE", "TIMEZONE_LABEL",
-    "DISCOURSE_FORUMS", "GOOGLE_NEWS_EDITIONS", "BING_NEWS_MARKETS", "MASTODON_INSTANCES",
+    "TOPICS",
+    "TERMS",
+    "PATTERN",
+    "HEADLINE",
+    "EXCLUDE",
+    "HASHTAGS",
+    "DOMAIN",
+    "X_QUERY",
+    "X_START_TIME",
+    "X_BEARER_TOKEN",
+    "SHEET_TAB",
+    "SHEET_OVERVIEW_TAB",
+    "SHEET_LOG_TAB",
+    "SHEET_STATE_TAB",
+    "SPREADSHEET_ID",
+    "SLACK_CHANNEL_ID",
+    "SLACK_WEBHOOK_URL",
+    "SLACK_CHANNEL_NAME",
+    "SLACK_BOT_TOKEN",
+    "SLACK_USER_TOKEN",
+    "BLUESKY_TERMS",
+    "HACKERNEWS_TERMS",
+    "NEWS_TERMS",
+    "DISCOURSE_TERMS",
+    "TIMEZONE",
+    "TIMEZONE_LABEL",
+    "DISCOURSE_FORUMS",
+    "GOOGLE_NEWS_EDITIONS",
+    "BING_NEWS_MARKETS",
+    "MASTODON_INSTANCES",
 }
 NOW = datetime(2026, 12, 22, 12, 0, tzinfo=UTC)  # what the clock says in the tests that freeze it
 
@@ -37,7 +62,7 @@ def clean_environment(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 
 @pytest.fixture
 def environ(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
-    """A copy of the environment that the test owns, for code that writes to it (load_dotenv)."""
+    """Give the test its own copy of the environment, for code that writes to it (load_dotenv)."""
     copy = dict(os.environ)
     monkeypatch.setattr(os, "environ", copy)
     return copy
@@ -52,13 +77,22 @@ def frozen_now() -> Iterator[datetime]:
 
 @pytest.fixture
 def mention() -> Callable[..., dict]:
-    """A factory of collector records with every field filled, any of them overridable."""
+    """Make collector records with every field filled, any of them overridable."""
 
     def make(**over: object) -> dict:
         m = {
-            "source": "bluesky", "url": "https://bsky.app/profile/ann.bsky.social/post/1", "author": "Ann", "handle": "@ann.bsky.social",
-            "author_followers": 9999, "text": "hello", "posted_at": "2026-12-22T10:00:00Z",
-            "likes": 9, "reposts": 0, "comments": 0, "views": None, "extra": {},
+            "source": "bluesky",
+            "url": "https://bsky.app/profile/ann.bsky.social/post/1",
+            "author": "Ann",
+            "handle": "@ann.bsky.social",
+            "author_followers": 9999,
+            "text": "hello",
+            "posted_at": "2026-12-22T10:00:00Z",
+            "likes": 9,
+            "reposts": 0,
+            "comments": 0,
+            "views": None,
+            "extra": {},
         }
         m.update(over)
         return m
@@ -68,7 +102,7 @@ def mention() -> Callable[..., dict]:
 
 @pytest.fixture
 def make_topic(monkeypatch: pytest.MonkeyPatch) -> Callable[..., Topic]:
-    """A factory of the single topic configured by TERMS=acme plus the given variables."""
+    """Make the single topic configured by TERMS=acme plus the given variables."""
 
     def make(**env: str) -> Topic:
         monkeypatch.setenv("TERMS", "acme")
@@ -82,25 +116,29 @@ def make_topic(monkeypatch: pytest.MonkeyPatch) -> Callable[..., Topic]:
 
 @pytest.fixture
 def topic(make_topic: Callable[..., Topic]) -> Topic:
-    """The topic of TERMS=acme with the defaults: named mentions, the tab Mentions, no exclude pattern, no Slack."""
+    """Configure the topic of TERMS=acme with the defaults: named mentions, the tab Mentions, no exclude pattern, no Slack."""
     return make_topic()
 
 
 @pytest.fixture
 def sheet() -> FakeSheet:
-    """A spreadsheet with no tabs yet."""
+    """Open a spreadsheet with no tabs yet."""
     return FakeSheet()
 
 
 @pytest.fixture
 def slack() -> FakeSlack:
-    """A Slack sender that keeps the messages."""
+    """Set up a Slack sender that keeps the messages."""
     return FakeSlack()
 
 
 @pytest.fixture
 def news_link() -> tuple[str, str]:
-    """A Google News redirect link of the old kind, decodable without the network, and the article it points to."""
+    """Build a Google News redirect link of the old kind, decodable without the network, and the article it points to."""
     direct = "https://example.com/story"
-    gn_id = base64.urlsafe_b64encode(b'\x08\x13"\x19' + direct.encode() + b"\xd2\x01\x00").decode().rstrip("=")
+    gn_id = (
+        base64.urlsafe_b64encode(b'\x08\x13"\x19' + direct.encode() + b"\xd2\x01\x00")
+        .decode()
+        .rstrip("=")
+    )
     return f"https://news.google.com/rss/articles/{gn_id}?oc=5", direct
