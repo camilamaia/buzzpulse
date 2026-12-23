@@ -243,6 +243,7 @@ uv run buzzpulse --dry-run          # collect, show the new rows and the Slack m
 uv run buzzpulse --once             # one run and exit (cron, or a GitHub Actions workflow)
 uv run buzzpulse                    # keep running, every 5 minutes
 uv run buzzpulse --mark-slack-sent  # mark every row still to send as skipped, without sending, and exit
+uv run buzzpulse --style-tabs       # give the monitor's tabs their look again, rewrite the overview, and exit
 ```
 
 Each run, for each topic, fetches the mentions of the last `--days` days (default 7)
@@ -287,8 +288,10 @@ coverage badge above comes from.
 In Slack, accounts with 1000 followers or more get a standalone message (so they can
 have a thread); the rest goes grouped into one message per run. Everything is sent,
 except what the topic's exclude pattern drops; the threshold only changes the grouping.
-With several topics every message starts with the topic's name (`globex: 5 new
-mentions`), since topics may share a channel.
+When two topics share a channel every message starts with the topic's name (`globex:
+5 new mentions`). Through a Workflow Builder webhook, which renders no bold, an emoji
+per source opens each mention (🐦 X, 🦋 Bluesky, 📰 news, 🟠 Hacker News, 🐘 Mastodon,
+💬 Discourse) and 📣 marks the accounts with 1000 followers or more.
 
 ## Configuration
 
@@ -306,7 +309,7 @@ usually) and fill in what you will use. The `.env` is in
 | `DISCOURSE_FORUMS` | Discourse forums searched (hosts). Empty: the collector stays off. |
 | `X_BEARER_TOKEN` | X API. Without it the X collector stays off. |
 | `X_START_TIME` | Where the first X scan starts (ISO 8601 UTC, within the last 7 days); with several topics, the default for those without their own. Unset: the previous scan, else 10 minutes before now. |
-| `SLACK_WEBHOOK_URL` | Incoming webhook of the app, or a Workflow Builder webhook with a `text` variable (`hooks.slack.com/triggers/...`). The workflow shows the text literally, so those messages go as plain text with the post's URL on its own line, which Slack links. |
+| `SLACK_WEBHOOK_URL` | Incoming webhook of the app, or a Workflow Builder webhook with a `text` variable (`hooks.slack.com/triggers/...`). The workflow shows the text literally, so those messages go as plain text with the post's URL on its own line, which Slack links. The monitor also sends `header` (the first line) and `body` (the rest): a workflow that declares them can put the header in bold in its message template. |
 | `SLACK_USER_TOKEN` or `SLACK_BOT_TOKEN` + `SLACK_CHANNEL_ID` | Alternative to the webhook: `chat.postMessage`. A user token posts as you. With several topics, shared by them unless a topic sets its own. |
 | `SLACK_CHANNEL_NAME` | The channel's name, for the readers' note in the spreadsheet. |
 | `SPREADSHEET_ID` | The id in the spreadsheet's URL (`docs.google.com/spreadsheets/d/<id>/edit`). |
@@ -344,6 +347,12 @@ What the monitor keeps there:
 | `Log` | One row per topic per run: when, how long, what the sources returned, what was new, refreshed and sent to Slack, and any error. The newest 3000 rows are kept. |
 | `State` | The X cursor per topic (`since_id` and the time of the last scan). Created only when X is on. |
 
+Every tab gets its look when the monitor creates it (`style.py`): the header dark and
+frozen, the columns sized, the rows banded, dates and numbers formatted, a filter on the
+header; the mention tabs also shade the score and hide columns N and O. The overview tab
+is restyled every run with the note. `--style-tabs` applies the look again to the tabs
+that exist, which also drops any banding or conditional format added by hand.
+
 Rules of the data tabs, also in the note:
 
 - Rows may be sorted, filtered or moved: the monitor reads the tab before writing and
@@ -360,7 +369,9 @@ Rules of the data tabs, also in the note:
 
 Values reach the spreadsheet as `RAW`, so a post that starts with `=` is text, not a
 formula. The only formulas are the ones the monitor builds: the score in K3 and the
-profile link in the Handle column. The Google Sheets API allows 60 writes per minute
+profile link in the Handle column. They are written with the separators of the
+spreadsheet's locale (`;` and `1,5` in `pt_BR`, `,` and `1.5` in `en_US`), which the
+monitor reads from the spreadsheet's properties. The Google Sheets API allows 60 writes per minute
 per user; a run makes about six per topic.
 
 ## Running on GitHub Actions
@@ -422,6 +433,7 @@ src/buzzpulse/          the package, one concept per module
   tab.py                reading and writing a topic's tab
   delivery.py           the Slack step: which rows go, and the record in column O
   overview.py           the readers' note in the overview tab
+  style.py              the look of the tabs: frozen header, widths, banding, formats
   runlog.py, state.py   the Log tab; the State tab with the X cursor
   collectors/           one module per source, each runs on its own and exposes fetch(since, ...);
                         http.py, rss.py, text.py and cli.py are what they share

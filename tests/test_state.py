@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from buzzpulse.state import State
+from buzzpulse.style import STATE, style_requests
 from tests.fakes import FakeSheet
 
 
@@ -13,9 +14,10 @@ def test_state_reads_the_values_and_turns_a_number_back_into_text():
     assert state.get("missing") is None
 
 
-def test_state_creates_the_tab_on_the_first_run(sheet):
+def test_state_creates_the_tab_on_the_first_run_with_its_look(sheet):
     assert State(sheet).get("anything") is None
     assert "State" in sheet.tabs()
+    assert sheet.calls == [("batch_update", style_requests(sheet.tabs()["State"]["id"], STATE))]
 
 
 def test_state_setting_the_same_value_writes_nothing():

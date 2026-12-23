@@ -19,6 +19,7 @@ The package, one concept per module:
     tab.py          reading and writing a topic's tab
     delivery.py     the Slack step: which rows go, and the record in column O
     overview.py     the readers' note in the overview tab
+    style.py        the look of the tabs: frozen header, widths, banding, formats
     runlog.py       the Log tab
     state.py        the State tab: the X cursor
     collectors/     one module per source, each runs on its own and exposes fetch()

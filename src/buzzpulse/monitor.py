@@ -22,6 +22,7 @@ from __future__ import annotations
 import sys
 import time
 import traceback
+from collections import Counter
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from functools import partial
@@ -176,9 +177,11 @@ def run_once(topics: Sequence[Topic], sheet: Sheets | None, slacks: dict[str, Sl
     since = datetime.now(UTC) - timedelta(days=days)
     print(f"{datetime.now().strftime('%H:%M:%S')} collecting since {since.date()}")
     state = State(sheet) if sheet is not None and with_x else None
+    readers = Counter(t.slack_webhook or t.slack_channel_id for t in topics if t.slack)  # topics per Slack destination
     for topic in topics:
         print(f"{topic.name}:")
-        label = topic.name if len(topics) > 1 else None  # topics may share a channel: say which one a message is about
+        shared = readers[topic.slack_webhook or topic.slack_channel_id] > 1 or (dry_run and len(topics) > 1)
+        label = topic.name if shared else None  # topics sharing a channel: say which one a message is about
         log = run_topic(topic, sheet, slacks.get(topic.name), state, since, dry_run, slack_since, label)
         if sheet is not None and not dry_run:
             try:

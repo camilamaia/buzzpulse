@@ -49,7 +49,20 @@ def test_label_opens_every_message_and_one_mention_is_singular(item):
 
 def test_plain_format_has_no_markup_and_bare_urls(item):
     ((text, _, _),) = build_messages([item(followers=5000)], 1000, "plain")
-    assert text == "Bluesky · @ann (Ann) · 5k followers · 1 like · 2 replies\nhello <world> & co\nhttps://bsky.app/p/1"
+    assert text == "📣🦋 Bluesky · @ann (Ann)\n5k followers · 1 like · 2 replies\n\nhello <world> & co\nhttps://bsky.app/p/1"
+
+
+def test_plain_digest_has_a_bullet_and_the_emoji_of_the_source_per_mention(item):
+    items = [item(url="u2", followers=10), item(url="u3", source="Outlet", author="CRN", handle="", followers=None, likes=0, replies=0)]
+    ((text, _, _),) = build_messages(items, 1000, "plain")
+    assert text.startswith("1 new mention") is False and text.startswith("2 new mentions · ") and " UTC\n\n• " in text
+    assert "• 🦋 @ann (Ann) · 10 followers · 1 like · 2 replies\n   hello <world> & co\n   u2" in text
+    assert "• 📰 CRN\n   hello <world> & co\n   u3" in text
+
+
+def test_plain_format_marks_a_source_without_an_emoji_and_opens_with_the_label(item):
+    ((text, _, _),) = build_messages([item(source="LowEndTalk", followers=5000)], 1000, "plain", label="acme")
+    assert text.startswith("acme · 📣📌 LowEndTalk · @ann (Ann)\n")
 
 
 def test_formatter_rejects_an_unknown_format():

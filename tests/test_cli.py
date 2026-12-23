@@ -17,13 +17,13 @@ from buzzpulse.topics import load_topics
 def test_parser_defaults():
     args = build_parser().parse_args([])
     assert (args.interval, args.days, args.x_interval, args.slack_since) == (300, 7, 600, None)
-    assert not (args.once or args.dry_run or args.no_x or args.no_slack or args.mark_slack_sent)
+    assert not (args.once or args.dry_run or args.no_x or args.no_slack or args.mark_slack_sent or args.style_tabs)
 
 
 def test_parser_reads_every_option():
     args = build_parser().parse_args(["--once", "--dry-run", "--interval", "60", "--days", "3", "--x-interval", "120",
-                                      "--slack-since", "2026-12-08T12:00", "--no-x", "--no-slack", "--mark-slack-sent"])
-    assert (args.once, args.dry_run, args.no_x, args.no_slack, args.mark_slack_sent) == (True, True, True, True, True)
+                                      "--slack-since", "2026-12-08T12:00", "--no-x", "--no-slack", "--mark-slack-sent", "--style-tabs"])
+    assert (args.once, args.dry_run, args.no_x, args.no_slack, args.mark_slack_sent, args.style_tabs) == (True,) * 6
     assert (args.interval, args.days, args.x_interval, args.slack_since) == (60, 3, 120, "2026-12-08T12:00")
 
 
@@ -166,6 +166,18 @@ def test_main_with_mark_slack_sent_marks_and_exits(monkeypatch, command):
     monkeypatch.setattr(cli, "loop", lambda *args: pytest.fail("the loop must not run"))
     command("--mark-slack-sent")
     assert marked == [("a sheet", ["mentions"])]
+
+
+def test_main_with_style_tabs_styles_the_tabs_rewrites_the_overview_and_exits(monkeypatch, command, capsys):
+    monkeypatch.setenv("TERMS", "acme")
+    monkeypatch.setattr(cli.Sheets, "from_env", lambda: "a sheet")
+    done = []
+    monkeypatch.setattr(cli, "style_tabs", lambda sheet, topics: done.append(("styled", sheet)) or ["Mentions", "Log"])
+    monkeypatch.setattr(cli, "write_notes", lambda sheet, topics: done.append(("notes", sheet)))
+    monkeypatch.setattr(cli, "loop", lambda *args: pytest.fail("the loop must not run"))
+    command("--style-tabs")
+    assert done == [("styled", "a sheet"), ("notes", "a sheet")]
+    assert "styled: Mentions, Log" in capsys.readouterr().out
 
 
 def test_main_in_dry_run_touches_neither_x_nor_slack(monkeypatch, command, capsys):
