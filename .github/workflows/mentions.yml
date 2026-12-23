@@ -1,23 +1,24 @@
-# One run of the monitor every 10 minutes. The configuration comes from three secrets:
-# MONITOR_ENV (the whole .env), GOOGLE_SERVICE_ACCOUNT_JSON (the service account's key)
-# and ANTHROPIC_API_KEY (the judge's key; without it the judge stays off).
+# One run of the monitor every 15 minutes, at 7, 22, 37 and 52 past the hour (off the
+# top of the hour, when GitHub Actions is busiest). The configuration comes from three
+# secrets: MONITOR_ENV (the whole .env), GOOGLE_SERVICE_ACCOUNT_JSON (the service
+# account's key) and ANTHROPIC_API_KEY (the judge's key; without it the judge stays off).
 # The actions are pinned to commits (Dependabot proposes the updates) and the job can only
 # read the repository. The schedule is in UTC, and GitHub may delay a run under load.
-name: Monitor
+name: Mentions
 
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
 
 concurrency:
-  group: monitor
+  group: mentions
   cancel-in-progress: false
 
 permissions: {}
 
 jobs:
-  run:
+  mentions:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
