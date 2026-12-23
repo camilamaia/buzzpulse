@@ -39,7 +39,7 @@ from buzzpulse.clock import Zone
 from buzzpulse.delivery import mark_slack_sent
 from buzzpulse.overview import write_notes
 from buzzpulse.style import style_tabs
-from buzzpulse.env import load_dotenv
+from buzzpulse.env import load_dotenv, sources_off
 from buzzpulse.errors import ConfigError, SheetsError, SlackError
 from buzzpulse.monitor import run_once
 from buzzpulse.sheets import Sheets
@@ -99,6 +99,7 @@ def configure(dry_run: bool) -> tuple[tuple[Topic, ...], Sheets | None]:
     """Read the topics, the spreadsheet and the display zone from the environment; exit on a bad configuration."""
     try:
         topics = load_topics()
+        sources_off()
         sheet = Sheets.from_env()
     except (ConfigError, SheetsError) as e:
         sys.exit(f"configuration: {e}")

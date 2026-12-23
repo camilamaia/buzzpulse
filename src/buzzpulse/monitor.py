@@ -9,11 +9,12 @@ X cursor, and the overview tab (overview.py) a note for the readers.
 
 Each run, for each topic: fetch the mentions of the last `days` days from every
 collector (Bluesky, Hacker News, Google News, Bing News, Mastodon, Discourse) with the
-topic's terms, plus the X recent search when it is on; read the tab; append what is
-new and refresh what changed (merge.py, tab.py); then send to Slack the rows not sent
-yet and record the time (delivery.py); with several topics every message starts with
-the topic's name, since topics may share a channel. A failing collector, topic or step does not
-stop the others, and the Log tab records the error. The command line that runs this
+topic's terms, plus the X recent search when it is on, skipping the sources named in
+SOURCES_OFF; read the tab; append what is new and refresh what changed (merge.py,
+tab.py); then send to Slack the rows not sent yet and record the time (delivery.py);
+with several topics every message starts with the topic's name, since topics may share
+a channel. A failing collector, topic or step does not stop the others, and the Log tab
+records the error. The command line that runs this
 once or in a loop is cli.py.
 """
 
@@ -31,6 +32,7 @@ from buzzpulse.clock import now_iso
 from buzzpulse.collectors import bingnews, bluesky, discourse, googlenews, hackernews, mastodon
 from buzzpulse.collectors import x as xcol
 from buzzpulse.delivery import send_slack
+from buzzpulse.env import sources_off
 from buzzpulse.errors import SheetsError
 from buzzpulse.merge import caption_for, merge, per_source
 from buzzpulse.overview import write_notes
@@ -51,7 +53,7 @@ Collector = Callable[[datetime], list[dict]]
 
 
 def collectors_for(topic: Topic) -> dict[str, Collector]:
-    """Bind the keyless collectors to the topic's terms and pattern, by source name."""
+    """Bind the keyless collectors to the topic's terms and pattern, by source name, without the ones SOURCES_OFF names."""
     found: dict[str, Collector] = {
         "bluesky": partial(bluesky.fetch, queries=topic.bluesky, domain=topic.bluesky_domain),
         "hackernews": partial(hackernews.fetch, queries=topic.hackernews, pattern=topic.pattern),
@@ -67,7 +69,8 @@ def collectors_for(topic: Topic) -> dict[str, Collector]:
         found["discourse"] = partial(
             discourse.fetch, queries=topic.discourse, pattern=topic.pattern
         )
-    return found
+    off = sources_off()
+    return {name: fetch for name, fetch in found.items() if name not in off}
 
 
 def x_record(p: dict) -> dict:
@@ -125,12 +128,12 @@ def excluded(topic: Topic, m: dict) -> bool:
 
 
 def collect(topic: Topic, since: datetime, state: State | None) -> tuple[list[dict], list[str]]:
-    """Run every collector for the topic, and the X scan when `state` is given. Return (mentions, errors); a failing collector does not end the run."""
+    """Run every collector for the topic, and the X scan when `state` is given and X is not off. Return (mentions, errors); a failing collector does not end the run."""
     mentions, errors = [], []
     sources: dict[str, Callable[[], list[dict]]] = {
         name: partial(fetch, since) for name, fetch in collectors_for(topic).items()
     }
-    if state is not None:
+    if state is not None and "x" not in sources_off():
         sources["x"] = partial(poll_x, topic, state)
     for name, fetch in sources.items():
         try:

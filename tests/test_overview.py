@@ -247,6 +247,15 @@ def test_the_sources_carry_the_emoji_of_their_slack_messages(topic):
     } <= rows
 
 
+def test_the_sources_turned_off_say_so_in_the_note(monkeypatch, topic):
+    monkeypatch.setenv("SOURCES_OFF", "googlenews,bingnews")
+    rows = {r[0]: r for _name, _header, body in sections([topic])[3] for r in body}
+    assert rows["📰 googlenews"][1].startswith("Off: named in SOURCES_OFF")
+    assert rows["📰 bingnews"][6] == "Off"
+    assert rows["🦋 bluesky"][1].startswith("Public search API")
+    assert rows["🦋 bluesky"][6] == "Last 7 days, every run"
+
+
 def test_colours_are_sheets_rgb_and_each_section_tints_its_band_header_and_labels():
     assert rgb("#FF0080") == {"red": 1, "green": 0, "blue": 128 / 255}
     assert section_format("section", "Rules")["backgroundColorStyle"] == {
