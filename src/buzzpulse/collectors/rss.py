@@ -32,7 +32,8 @@ def parse_xml(data: bytes) -> ET.Element:
     try:
         check.Parse(data, True)
         return ET.fromstring(data)
-    except (pyexpat.ExpatError, ET.ParseError) as e:
+    except (pyexpat.ExpatError, ET.ParseError, ValueError, LookupError) as e:
+        # expat refuses a declared encoding it cannot read with the last two (multi-byte, unknown)
         raise FetchError(f"invalid XML: {e}") from e
 
 
