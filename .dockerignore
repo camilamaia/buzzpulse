@@ -1,0 +1,12 @@
+# What the fuzzing image (.clusterfuzzlite/Dockerfile) leaves out of its copy of the
+# checkout: the same as .gitignore, plus the history.
+.git
+.env
+.context/
+.venv/
+__pycache__/
+*.pyc
+dist/
+.coverage
+htmlcov/
+coverage.xml

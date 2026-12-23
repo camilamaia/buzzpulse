@@ -1,0 +1,23 @@
+0 plain
+discourse
+https://forum.example.com/t/acme-vs-the-rest/42/7
+Jo
+jo@forum.example.com
+<p>I switched to Acme last month, <b>no regrets</b>.</p>
+2026-12-23T07:00:00+00:00
+
+5
+0
+1
+320
+mastodon
+https://fosstodon.org/@maria/113
+Maria
+@maria@fosstodon.org
+Acme's docs are great #acme
+2026-12-23T06:10:00+00:00
+80
+2
+1
+0
+

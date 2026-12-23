@@ -1,0 +1,8 @@
+# What the fuzzing image installs on its Python 3.12, besides the package: the fuzzing
+# engine, the bundler compile_python_fuzzer calls, and the package's build backend (the
+# range of pyproject.toml). requirements.txt is this resolved with hashes:
+#   uv pip compile --generate-hashes --python-version 3.12 --python-platform x86_64-manylinux_2_17 \
+#     .clusterfuzzlite/requirements.in -o .clusterfuzzlite/requirements.txt
+atheris==3.1.0
+pyinstaller==6.22.3
+uv_build>=0.12.3,<0.13.0

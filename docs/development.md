@@ -21,6 +21,16 @@ The `Tests` workflow runs the suite with coverage on every push to main and ever
 request, on Python 3.12, 3.13 and 3.14, and sends the report to Codecov, where the
 coverage badge in the README comes from.
 
+The fuzz targets in `fuzz/` are the other kind of test: each one takes one kind of
+external input (a search RSS feed, a piece of text, the mentions of a run), feeds it to
+the code that parses it and states what that code promises as assertions.
+[ClusterFuzzLite](https://google.github.io/clusterfuzzlite/) runs them under
+[Atheris](https://github.com/google/atheris) and AddressSanitizer on every pull request
+and once a week (`.github/workflows/clusterfuzzlite.yml`); the suite runs each one on
+its seed corpus (`fuzz/corpus/`) and a few hostile inputs, without Atheris, in
+`tests/test_fuzz_targets.py`. How fuzzing works, how to run it on your machine and how
+to add a target are in [Fuzzing](fuzzing.md).
+
 ## Style
 
 The lint rules live in `[tool.ruff]` of `pyproject.toml`: the `E`, `F`, `W`, `N`, `B`,
@@ -69,8 +79,10 @@ src/buzzpulse/          the package, one concept per module
   sinks/                slack.py sends; slack_messages.py writes the messages
 tests/                  pytest, one module per module of the package, without the network: uv run pytest;
                         fakes.py the spreadsheet and Slack in memory, conftest.py the fixtures
+fuzz/                   the fuzz targets, one per kind of external input, and corpus/ with a seed corpus per target
+.clusterfuzzlite/       how ClusterFuzzLite builds the targets: the image (pinned by digest), the build script, the language, the packages of the image pinned by hash
 docs/                   this documentation
-.github/workflows/      the scheduled run on GitHub Actions, the tests, the lint, the Bandit scan and the Scorecard analysis
+.github/workflows/      the scheduled run on GitHub Actions, the tests, the lint, the Bandit scan, the fuzzing and the Scorecard analysis
 .claude/skills/         review skills: openssf-security, python-peps, python-project-structure,
                         python-design-patterns, python-testing-patterns and conventional-commit
 ```

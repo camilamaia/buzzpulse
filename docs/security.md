@@ -31,6 +31,17 @@ What that means here:
   uv run --only-group security bandit -c pyproject.toml -r src
   ```
 
+- [ClusterFuzzLite](https://google.github.io/clusterfuzzlite/), the fuzzing of OSS-Fuzz
+  on GitHub Actions, runs the fuzz targets of `fuzz/` under
+  [Atheris](https://github.com/google/atheris) and AddressSanitizer on every pull
+  request and once a week (`.github/workflows/clusterfuzzlite.yml`; `.clusterfuzzlite/`
+  says how they are built: the base image and the uv image pinned by digest, every
+  package installed by hash, no secret in the image). A target takes one kind of
+  external input (a search RSS feed, a piece of text, the mentions of a run) and feeds
+  it to the code that parses it, with what that code promises stated as assertions: a
+  crash, a hang or a broken promise fails the job, with the input that caused it as an
+  artifact, and the report goes to the Security tab. The test suite runs each target on
+  its seed corpus too. How all of it works, with diagrams, is in [Fuzzing](fuzzing.md).
 - The GitHub Actions workflows pin every action to a commit hash and give the job's
   token the least it needs (see [GitHub Actions](github-actions.md)).
 - The repository itself is checked by the
