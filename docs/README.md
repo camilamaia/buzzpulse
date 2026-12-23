@@ -9,7 +9,7 @@ subject:
 | [configuration.md](configuration.md) | Every `.env` variable: the topic variables, one topic or several, Slack, the spreadsheet, time zone. |
 | [running.md](running.md) | The `buzzpulse` command and its flags, what a run does, running one collector on its own, what goes to Slack. |
 | [spreadsheet.md](spreadsheet.md) | The service account setup, the tabs the monitor keeps, the rules for editing them by hand, how values are written. |
-| [github-actions.md](github-actions.md) | The scheduled workflow, its two secrets, and what to expect from GitHub's schedules and minutes. |
+| [github-actions.md](github-actions.md) | The scheduled workflow, its variables and secrets, and what to expect from GitHub's schedules and minutes. |
 | [development.md](development.md) | The tests, the lint and format checks, the layout of the package and how the modules depend on each other. |
 | [security.md](security.md) | How the code applies the OpenSSF guides, the Bandit scan, the fuzzing and the Scorecard. |
 | [fuzzing.md](fuzzing.md) | What fuzzing is and how it works here: the loop, the coverage guidance, the three targets, the ClusterFuzzLite job, what the first runs found, running it locally, adding a target. |

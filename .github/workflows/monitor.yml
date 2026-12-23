@@ -1,6 +1,15 @@
-# One run of the monitor every 10 minutes. The configuration comes from three secrets:
-# MONITOR_ENV (the whole .env), GOOGLE_SERVICE_ACCOUNT_JSON (the service account's key)
-# and ANTHROPIC_API_KEY (the judge's key; without it the judge stays off).
+# One run of the monitor every 10 minutes. The configuration comes from the repository's
+# Actions variables and secrets (Settings > Secrets and variables > Actions), and nothing
+# about the topics is in this file or in the log. Every variable is a line of the .env
+# that is not a credential (TOPICS, the TOPIC_<NAME>_ terms and filters, the news
+# editions, SPREADSHEET_ID, the time zone). The credentials are three secrets:
+# MONITOR_SECRETS (the lines of the .env that are credentials: X_BEARER_TOKEN and the
+# Slack webhook or token of each topic), GOOGLE_SERVICE_ACCOUNT_JSON (the service
+# account's key) and ANTHROPIC_API_KEY (the judge's key). The first step writes the
+# variables and MONITOR_SECRETS to a .env, so a new topic needs no change here, and
+# masks the topic names in the log. Each step gets only the secrets it uses. A secret
+# that is not set is read as unset: without the key the judge stays off, without the
+# token the X collector stays off.
 # The actions are pinned to commits (Dependabot proposes the updates) and the job can only
 # read the repository. The schedule is in UTC, and GitHub may delay a run under load.
 name: Monitor
@@ -28,9 +37,15 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Write the configuration
-        run: printf '%s\n' "$MONITOR_ENV" > .env
+        # one NAME=value line per variable, then the credential lines of MONITOR_SECRETS;
+        # the names in TOPICS are masked so the log shows *** where the monitor prints them
+        run: |
+          printf '%s' "$MONITOR_VARS" | jq -r 'to_entries[] | "\(.key)=\(.value)"' > .env
+          printf '%s\n' "$MONITOR_SECRETS" >> .env
+          printf '%s' "$MONITOR_VARS" | jq -r '.TOPICS // "" | split(",")[] | gsub("^\\s+|\\s+$"; "") | select(length > 0) | "::add-mask::" + .'
         env:
-          MONITOR_ENV: ${{ secrets.MONITOR_ENV }}
+          MONITOR_VARS: ${{ toJSON(vars) }}
+          MONITOR_SECRETS: ${{ secrets.MONITOR_SECRETS }}
       - name: Run once
         run: uv run --locked --no-dev buzzpulse --once
         env:

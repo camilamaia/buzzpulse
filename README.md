@@ -95,7 +95,7 @@ uv run buzzpulse             # keep running, every 5 minutes
   collector on its own, what goes to Slack.
 - [The spreadsheet](docs/spreadsheet.md): the service account setup, the tabs, the
   rules for editing them by hand.
-- [GitHub Actions](docs/github-actions.md): the scheduled workflow and its secrets.
+- [GitHub Actions](docs/github-actions.md): the scheduled workflow, its variables and secrets.
 - [Development](docs/development.md): the tests, the lint and format checks and the
   layout of the package.
 - [Security](docs/security.md): how the code applies the OpenSSF guides.
