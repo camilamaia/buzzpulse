@@ -10,8 +10,8 @@ subject:
 | [running.md](running.md) | The `buzzpulse` command and its flags, what a run does, running one collector on its own, what goes to Slack. |
 | [spreadsheet.md](spreadsheet.md) | The service account setup, the tabs the monitor keeps, the rules for editing them by hand, how values are written. |
 | [github-actions.md](github-actions.md) | The scheduled workflow, its two secrets, and what to expect from GitHub's schedules and minutes. |
-| [development.md](development.md) | The tests, the style check, the layout of the package and how the modules depend on each other. |
-| [security.md](security.md) | How the code applies the OpenSSF guides, and the Scorecard. |
+| [development.md](development.md) | The tests, the lint and format checks, the layout of the package and how the modules depend on each other. |
+| [security.md](security.md) | How the code applies the OpenSSF guides, the Bandit scan and the Scorecard. |
 
 Where to start, by what you want to do:
 

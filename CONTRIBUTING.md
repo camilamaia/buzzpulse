@@ -32,20 +32,33 @@ The `.env` is in `.gitignore`; keep it, and any service account key, out of comm
    GET replaced by a mock that answers what the API would; the run's steps use the
    fakes in `tests/fakes.py`. See [docs/development.md](docs/development.md#tests).
 
-2. **The style check is clean.** It needs nothing installed in the repository:
+2. **Lint and format are clean.** CI runs both with the ruff that `uv.lock` pins; the
+   rules are in `[tool.ruff]` of `pyproject.toml`:
 
    ```sh
-   uvx ruff check src --select E,F,W,N,B,D,UP,BLE,S --ignore D203,D213,E501 --target-version py312
+   uv run --only-group lint ruff check
+   uv run --only-group lint ruff format --check
    ```
 
-3. **The docs say what the code does.** A new variable goes in
+   `ruff format` without `--check` rewrites the files. Docstrings open with a verb.
+
+3. **Bandit finds nothing.** The same scan as the `Bandit` workflow:
+
+   ```sh
+   uv run --only-group security bandit -c pyproject.toml -r src
+   ```
+
+   A check that is off has its reason in `[tool.bandit]`; add a reason there before
+   turning another one off.
+
+4. **The docs say what the code does.** A new variable goes in
    [docs/configuration.md](docs/configuration.md) and in `.env.example`; a change in
    what a collector searches or keeps goes in [docs/sources.md](docs/sources.md); a
    new module goes in the layout in [docs/development.md](docs/development.md#layout).
    The overview tab the monitor writes (`overview.py`) describes the sources and the
    columns too, so check it still tells the truth.
 
-4. **The lock file is current.** If you change a dependency in `pyproject.toml`, run
+5. **The lock file is current.** If you change a dependency in `pyproject.toml`, run
    `uv lock` and commit `uv.lock` with it. CI installs with `--locked`.
 
 ## How the code is organized
