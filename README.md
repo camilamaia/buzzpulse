@@ -17,6 +17,20 @@ disk and runs anywhere, including a GitHub Actions workflow. Nothing about a top
 lives in the code, and the same checkout follows one topic or several, each with its
 own tab.
 
+## What it produces
+
+A tab per topic, one row per mention, with the score shaded and the handle linked to
+the profile. Row 1 says when the monitor last ran and what it found:
+
+![A mention tab in Google Sheets, with the caption, the dark header and eight rows from X, Bluesky, Hacker News, the press, Mastodon and Discourse](docs/images/spreadsheet.png)
+
+In Slack, accounts with 1000 followers or more get a message of their own and the rest
+arrives grouped, once per run:
+
+![The Slack channel after one run: four standalone messages and one grouped message with four mentions](docs/images/slack.png)
+
+The data in both is made up.
+
 ## Sources
 
 | Source | How | Key | Reach |
