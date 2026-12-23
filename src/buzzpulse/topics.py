@@ -18,6 +18,11 @@ One topic needs no name: its variables are unprefixed.
   X_QUERY          X recent search query. Default: the terms joined with OR, retweets excluded
   X_START_TIME     where the first X scan starts (ISO 8601 UTC, within the last 7 days).
                    Default: now
+  ABOUT            what the topic is, in a sentence or two, with what it is not, for the
+                   judge (judge.py): the model that reads each new mention and drops the
+                   ones that are not about the topic. Default: none, the judge skips the topic
+  SHEET_DROPPED_TAB
+                   the tab of what the judge dropped. Default: "Dropped"
   SHEET_TAB        spreadsheet tab. Default: "Mentions"
   SLACK_CHANNEL_ID, SLACK_WEBHOOK_URL, SLACK_CHANNEL_NAME
                    where the new mentions go, and the channel's name for the readers' note
@@ -28,7 +33,7 @@ Several topics: TOPICS lists their names, and each one reads the same variables 
 prefix TOPIC_<NAME>_ (the name in upper case, anything that is not a letter or a digit
 replaced by an underscore). The unprefixed X_START_TIME, SLACK_CHANNEL_ID,
 SLACK_WEBHOOK_URL and SLACK_CHANNEL_NAME are the defaults shared by every topic; the
-default tab is "<Name> mentions".
+default tabs are "<Name> mentions" and "<Name> dropped".
 
 Each topic has its own tab in the spreadsheet (SPREADSHEET_ID, see sheets.py), which
 holds its mentions, what was sent to Slack and the X cursor; the unnamed topic is called
@@ -97,6 +102,8 @@ class Topic:
     x_start: (
         str | None
     )  # where the first X scan starts (ISO, within the last 7 days); None: from now
+    about: str | None  # what the topic is, for the judge; None: the judge skips the topic
+    dropped_tab: str  # spreadsheet tab with what the judge dropped
     slack_channel_id: str | None  # chat.postMessage target
     slack_webhook: str | None  # incoming webhook, the alternative to the channel id
     slack_channel: str | None  # the channel's name, for the readers; None when unknown
@@ -151,6 +158,9 @@ class Topic:
             discourse=env_list(prefix + "DISCOURSE_TERMS", terms),
             x=get("X_QUERY") or "(" + " OR ".join(_x_term(b) for b in bare) + ") -is:retweet",
             x_start=get("X_START_TIME") or os.environ.get("X_START_TIME") or None,
+            about=get("ABOUT"),
+            dropped_tab=get("SHEET_DROPPED_TAB")
+            or (f"{name[:1].upper()}{name[1:]} dropped" if prefix else "Dropped"),
             slack_channel_id=get("SLACK_CHANNEL_ID") or os.environ.get("SLACK_CHANNEL_ID") or None,
             slack_webhook=get("SLACK_WEBHOOK_URL") or os.environ.get("SLACK_WEBHOOK_URL") or None,
             slack_channel=get("SLACK_CHANNEL_NAME") or os.environ.get("SLACK_CHANNEL_NAME") or None,

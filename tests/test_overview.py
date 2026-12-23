@@ -75,6 +75,7 @@ def test_notes_open_with_the_title_the_intro_and_the_notice_then_the_sections_af
     assert [p[0] for p in parts] == [
         "Tabs",
         "Topics",
+        "Judge",
         "Sources",
         "Columns of the mention tabs",
         "Columns of the Log tab",
@@ -386,3 +387,28 @@ def test_the_tabs_section_paints_each_name_with_the_tint_of_its_tab():
         }
     ]
     assert tints == [rgb(tab_palette(0)[1]), rgb(tab_palette(1)[1])]
+
+
+def test_judge_section_says_it_is_off_and_why(make_topic):
+    t = make_topic()
+    body = {p[0]: p for p in sections((t,))[3]}["Judge"][2]
+    assert body[1] == ["Model", "Off: no Anthropic credential is set"]
+    assert body[2] == ["mentions", "Off: ABOUT is not set"]
+    t = make_topic(ABOUT="Acme, the cloud provider")
+    body = {p[0]: p for p in sections((t,))[3]}["Judge"][2]
+    assert body[2] == [
+        "mentions",
+        "Off: no Anthropic credential is set (ABOUT: Acme, the cloud provider)",
+    ]
+    assert "Dropped" not in [r[0] for r in {p[0]: p for p in sections((t,))[3]}["Tabs"][2]]
+
+
+def test_judge_section_and_tabs_follow_the_configuration(monkeypatch, make_topic):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-x")
+    t = make_topic(ABOUT="Acme, the cloud provider")
+    title, intro, _, parts = sections((t,))
+    parts = {p[0]: p for p in parts}
+    assert parts["Judge"][2][1] == ["Model", "claude-opus-5-6"]
+    assert parts["Judge"][2][2] == ["mentions", "Acme, the cloud provider"]
+    assert [r[0] for r in parts["Tabs"][2]] == ["Overview", "Mentions", "Dropped", "State", "Log"]
+    assert "a model (claude-opus-5-6) reads each new mention" in intro

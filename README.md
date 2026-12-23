@@ -11,7 +11,9 @@ a set of search terms with its filters and destinations: a brand, a product, a
 competitor, a person, an event. You put the terms in the `.env`; the monitor collects
 everything that matches them in the last few days, keeps one record per mention with
 the author's follower count and the post's engagement, computes a reach score and
-delivers it to a Google Sheets tab and a Slack channel.
+delivers it to a Google Sheets tab and a Slack channel. Other things with the same
+name are left out by a regex, and, with an Anthropic API key, by a model that reads
+each new mention and says whether it is about the topic or just uses the word.
 
 The spreadsheet is also the monitor's memory: what was already seen, what was already
 sent to Slack, the X cursor and a log of every run live in it, so the monitor needs no
@@ -56,7 +58,7 @@ What each one searches, keeps and counts is in [docs/sources.md](docs/sources.md
 ## Quick start
 
 You need Python 3.12 or newer and [uv](https://docs.astral.sh/uv/), which installs
-the package and its two dependencies on the first `uv run`. A Google spreadsheet and
+the package and its dependencies on the first `uv run`. A Google spreadsheet and
 a service account that can edit it come next (see
 [docs/spreadsheet.md](docs/spreadsheet.md)); `--dry-run` works without them.
 
@@ -69,6 +71,10 @@ EXCLUDE=acme\s+corporation
 SLACK_BOT_TOKEN=xoxb-...
 SLACK_CHANNEL_ID=C0123456789
 ```
+
+Add `ABOUT` (what the topic is, in a sentence) and `ANTHROPIC_API_KEY` to have a model
+read each new mention and leave out the ones that only use the word; see
+[Configuration](docs/configuration.md#the-judge).
 
 Then, from the directory that holds the `.env`:
 

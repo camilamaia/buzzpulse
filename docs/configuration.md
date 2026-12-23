@@ -23,7 +23,9 @@ required:
 | `DOMAIN` | Bluesky also returns posts that link to this domain. | none |
 | `X_QUERY` | X recent search query. | the terms joined with `OR`, `-is:retweet` |
 | `X_START_TIME` | Where the first X scan starts (ISO 8601 UTC, within the last 7 days). | the previous scan, else 10 minutes before now |
+| `ABOUT` | What the topic is, in a sentence or two, with what it is not, for [the judge](#the-judge). Unset: the judge skips the topic. | none |
 | `SHEET_TAB` | Spreadsheet tab. | `Mentions` |
+| `SHEET_DROPPED_TAB` | The tab of what the judge dropped. | `Dropped` |
 | `SLACK_CHANNEL_ID`, `SLACK_WEBHOOK_URL` | Where the new mentions go. | none: Slack stays off |
 | `SLACK_CHANNEL_NAME` | The channel's name, for the readers' note. | none |
 | `BLUESKY_TERMS`, `HACKERNEWS_TERMS`, `NEWS_TERMS`, `DISCOURSE_TERMS` | Terms for one source only. | the terms |
@@ -55,6 +57,7 @@ TOPIC_ACME_TERMS="acme.io",acmeio
 TOPIC_ACME_PATTERN=acme\s*\.?\s*io\b|acmeio
 TOPIC_ACME_HEADLINE=\bacme\b
 TOPIC_ACME_EXCLUDE=acme\s+corporation
+TOPIC_ACME_ABOUT=Acme, the cloud provider at acme.io. Not the Acme Corporation of the cartoons
 TOPIC_ACME_DOMAIN=acme.io
 TOPIC_ACME_SHEET_TAB=All mentions
 TOPIC_ACME_SLACK_CHANNEL_ID=C0123456789
@@ -69,6 +72,37 @@ SLACK_BOT_TOKEN=xoxb-...
 The exclude of `globex` names acme's terms: a post that names both topics is in the
 acme tab already and is not repeated. Rows already in the spreadsheet are not removed
 when a pattern is added.
+
+## The judge
+
+A keyword search brings everything with the words in it: a lender with the same name,
+a laptop model, the geographic coordinate. `EXCLUDE` catches the cases known in
+advance; the judge reads the rest. With `ANTHROPIC_API_KEY` set, a Claude model reads
+each new mention of every topic that has an `ABOUT` and says whether it is about the
+topic. It runs on the new mentions only, after the exclusions and before the tab and
+Slack, in batches of 20 per call, so the cost is a fraction of a cent per mention.
+
+`ABOUT` is what the judge knows about the topic: say what it is, and what shares its
+name:
+
+```sh
+ABOUT=Acme, the bare-metal cloud provider at acme.io, formerly Acme Hosting, owned by Globex. Not the Acme Corporation of the cartoons, nor the Acme anvils
+```
+
+What the judge drops goes to the topic's dropped tab (`SHEET_DROPPED_TAB`, default
+`Dropped` or `<Name> dropped`) with the reason, and is not read again. Check that tab
+now and then: a real mention dropped by mistake is the cost to watch, so the judge is
+told to keep a mention when the text alone cannot tell. When a call fails, the
+mentions of that batch are kept and the error goes to the `Log` tab: the judge never
+hides a mention by being down.
+
+| Variable | Purpose |
+| --- | --- |
+| `ANTHROPIC_API_KEY` | An API key of a [Claude Console](https://platform.claude.com/) account. Unset: the judge stays off, unless the environment carries another credential the SDK reads: `ANTHROPIC_AUTH_TOKEN`, or the [workload identity federation](https://platform.claude.com/docs/en/manage-claude/workload-identity-federation) variables (`ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID`, `ANTHROPIC_IDENTITY_TOKEN_FILE`), with which a GitHub Actions job needs no key at all. |
+| `JUDGE_MODEL` | The model (default `claude-opus-5-6`, which needs 30-day data retention on the account; `claude-sonnet-5-6` and `claude-haiku-5-5` are the cheaper choices). |
+
+A refusal by the model's safety classifiers (a post about a breach can trigger one) is
+retried on another model server-side, and a refusal by every model keeps the batch.
 
 ## Everything else
 

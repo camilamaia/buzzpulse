@@ -28,10 +28,12 @@ from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from functools import partial
 
+from buzzpulse import judge
 from buzzpulse.clock import now_iso
 from buzzpulse.collectors import bingnews, bluesky, discourse, googlenews, hackernews, mastodon
 from buzzpulse.collectors import x as xcol
 from buzzpulse.delivery import send_slack
+from buzzpulse.dropped import read_dropped, write_dropped
 from buzzpulse.env import sources_off
 from buzzpulse.errors import SheetsError
 from buzzpulse.merge import caption_for, merge, per_source
@@ -44,7 +46,16 @@ from buzzpulse.state import State
 from buzzpulse.tab import read_tab, write_tab
 from buzzpulse.topics import Topic
 
-__all__ = ["collect", "collectors_for", "excluded", "poll_x", "run_once", "run_topic", "x_record"]
+__all__ = [
+    "collect",
+    "collectors_for",
+    "excluded",
+    "poll_x",
+    "run_once",
+    "run_topic",
+    "show_dropped",
+    "x_record",
+]
 
 Collector = Callable[[datetime], list[dict]]
 
@@ -87,7 +98,7 @@ def x_record(p: dict) -> dict:
         "reposts": (p.get("reposts") or 0) + (p.get("quotes") or 0),
         "comments": p.get("replies") or 0,
         "views": p.get("views"),
-        "extra": {"found_at": p.get("found_at")},
+        "extra": {"found_at": p.get("found_at"), "reply": bool(p.get("is_reply"))},
     }
 
 
@@ -159,11 +170,12 @@ def run_topic(
     slack_since: datetime | None,
     label: str | None,
 ) -> dict:
-    """Collect, update the tab and send to Slack for one topic. Return the numbers for the log; an error ends up in them."""
+    """Collect, judge, update the tab and send to Slack for one topic. Return the numbers for the log; an error ends up in them."""
     started = time.monotonic()
     log = {
         "found": 0,
         "new": 0,
+        "dropped": 0,
         "refreshed": 0,
         "rows": 0,
         "sent": 0,
@@ -174,7 +186,17 @@ def run_topic(
         mentions, errors = collect(topic, since, state)
         log["found"], log["errors"] = len(mentions), errors
         has_header, rows = read_tab(sheet, topic)
-        new, updates = merge(rows, mentions)
+        known = read_dropped(sheet, topic)  # dropped before: not read again
+        new, updates = merge(rows, [m for m in mentions if m["url"] not in known])
+        dropped: list[tuple[dict, str]] = []
+        if judge.enabled() and topic.about:
+            verdicts = judge.judge(topic, new)
+            new, dropped = verdicts.kept, verdicts.dropped
+            log["dropped"] = len(dropped)
+            log["errors"].extend(verdicts.errors)
+            for error in verdicts.errors:
+                print(f"  {error}", file=sys.stderr)
+            print(f"  judge: {len(dropped)} of {len(new) + len(dropped)} new not about the topic")
         all_rows = rows + [to_row(m) for m in new]
         counts = per_source(all_rows, since)
         log.update(
@@ -186,6 +208,7 @@ def run_topic(
         print(f"  {len(new)} new, {len(updates)} refreshed, {len(all_rows)} rows in the tab")
         if dry_run:
             show_dry_run(caption_for(counts, len(all_rows), len(new)), new)
+            show_dropped(dropped)
         else:
             write_tab(
                 sheet,
@@ -196,6 +219,7 @@ def run_topic(
                 new,
                 FIRST_ROW + len(rows),
             )  # type: ignore[arg-type]
+            write_dropped(sheet, topic, dropped)  # type: ignore[arg-type]
             if state is not None:
                 state.flush()  # the X cursor moves once the posts are in the tab
         if slack is not None or dry_run:
@@ -215,6 +239,16 @@ def show_dry_run(caption: str, new: list[dict]) -> None:
         cells[SCORE] = score(m)  # in the tab the formula computes it
         print("  " + " | ".join(" ".join(str(c).split())[:60] for c in cells if c != ""))
     print()
+
+
+def show_dropped(dropped: list[tuple[dict, str]]) -> None:
+    """Print what the judge left out and why."""
+    for m, why in dropped:
+        print(
+            f"  dropped: {m['url']}\n    {' '.join((m.get('text') or '').split())[:100]}\n    {why}"
+        )
+    if dropped:
+        print()
 
 
 def run_once(

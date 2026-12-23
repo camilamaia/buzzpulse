@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from buzzpulse.rows import KEY, SCORE, SENT
 from buzzpulse.style import (
+    DROPPED,
     HEADER_HEIGHT,
     LOG,
     MENTIONS,
@@ -178,6 +179,12 @@ def test_style_tabs_styles_the_tabs_of_the_monitor_that_exist(topic):
         "Log",
     ]  # the State tab is missing; the Overview has a look of its own
     assert [c[1] for c in sheet.calls] == [style_requests(2, MENTIONS), style_requests(1, LOG)]
+
+
+def test_style_tabs_styles_the_dropped_tab_too(topic):
+    sheet = FakeSheet(tabs=("Mentions", "Dropped"))
+    assert style_tabs(sheet, [topic]) == ["Mentions", "Dropped"]
+    assert sheet.calls[1][1] == style_requests(1, DROPPED)
 
 
 def test_a_style_is_a_value():

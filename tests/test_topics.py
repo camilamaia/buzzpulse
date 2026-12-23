@@ -108,3 +108,20 @@ def test_cli_topic_exits_on_a_bad_configuration(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     with pytest.raises(SystemExit, match="configuration: TERMS is not set"):
         cli_topic(None)
+
+
+def test_about_and_dropped_tab(make_topic):
+    t = make_topic()
+    assert (t.about, t.dropped_tab) == (None, "Dropped")
+    t = make_topic(ABOUT="Acme, the cloud provider", SHEET_DROPPED_TAB="Left out")
+    assert (t.about, t.dropped_tab) == ("Acme, the cloud provider", "Left out")
+
+
+def test_several_topics_name_their_dropped_tabs(monkeypatch):
+    monkeypatch.setenv("TOPICS", "acme,globex")
+    monkeypatch.setenv("TOPIC_ACME_TERMS", "acme")
+    monkeypatch.setenv("TOPIC_GLOBEX_TERMS", "globex")
+    monkeypatch.setenv("TOPIC_GLOBEX_ABOUT", "Globex, the conglomerate")
+    acme, globex = load_topics()
+    assert (acme.dropped_tab, acme.about) == ("Acme dropped", None)
+    assert (globex.dropped_tab, globex.about) == ("Globex dropped", "Globex, the conglomerate")

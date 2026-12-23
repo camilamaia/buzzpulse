@@ -6,7 +6,7 @@ from datetime import timedelta
 
 import pytest
 
-from buzzpulse import monitor
+from buzzpulse import judge, monitor
 from buzzpulse.collectors import x as xcol
 from buzzpulse.errors import FetchError, SheetsError
 from buzzpulse.monitor import (
@@ -49,7 +49,19 @@ def test_x_record_maps_the_fields():
         rec["comments"],
         rec["views"],
     ) == ("ann", "@ann", 0, 3, 3, 4)
-    assert rec["extra"] == {"found_at": "f"}
+    assert rec["extra"] == {"found_at": "f", "reply": False}
+
+
+def test_x_record_says_when_the_post_is_a_reply():
+    rec = x_record(
+        {
+            "url": "u",
+            "posted_at": "2026-12-22T00:00:00.000Z",
+            "public_metrics": {},
+            "is_reply": True,
+        }
+    )
+    assert rec["extra"]["reply"] is True
 
 
 def test_excluded_matches_the_text(make_topic):
@@ -216,6 +228,7 @@ def test_run_topic_collects_merges_writes_and_sends(monkeypatch, topic, slack, m
     assert log == {
         "found": 2,
         "new": 1,
+        "dropped": 0,
         "refreshed": 1,
         "rows": 2,
         "sent": 2,
@@ -367,3 +380,110 @@ def test_run_once_survives_a_failing_log_or_notes(monkeypatch, topic, sheet, fro
     err = capsys.readouterr().err
     assert "log: quota" in err
     assert "notes: quota" in err
+
+
+# ---------------------------------------------------------------- the judge
+
+
+@pytest.fixture
+def judged(monkeypatch, make_topic):
+    """Turn the judge on for the topic acme, with a fake that drops every mention whose text says 'cartoon'."""
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-x")
+    t = make_topic(ABOUT="Acme, the cloud provider")
+    seen: list[list[dict]] = []
+
+    def fake(topic, mentions):
+        seen.append(mentions)
+        out = judge.Verdicts(
+            errors=["judge: one batch failed"] if any("fail" in m["text"] for m in mentions) else []
+        )
+        for m in mentions:
+            (out.dropped if "cartoon" in m["text"] else out.kept).append(
+                (m, "the cartoon") if "cartoon" in m["text"] else m
+            )
+        return out
+
+    monkeypatch.setattr(judge, "judge", fake)
+    return t, seen
+
+
+def test_run_topic_judges_the_new_mentions_and_writes_the_dropped_ones(
+    monkeypatch, judged, slack, mention, frozen_now
+):
+    t, seen = judged
+    sheet = FakeSheet(tabs=("Mentions",), rows=[header(), to_row(mention(url="u1"))])
+    monkeypatch.setattr(
+        monitor,
+        "collect",
+        lambda _topic, since, state: (
+            [
+                mention(url="u1", text="cartoon"),
+                mention(url="u2", text="acme cloud"),
+                mention(url="u3", text="cartoon anvil"),
+            ],
+            [],
+        ),
+    )
+    log = run_topic(t, sheet, slack, None, frozen_now - timedelta(days=7), False, None, None)
+    assert [m["url"] for m in seen[0]] == ["u2", "u3"]  # u1 is in the tab already: not judged again
+    assert (log["new"], log["dropped"], log["sent"], log["errors"]) == (1, 1, 2, [])
+    assert [rng for rng, _ in sheet.written if "Dropped" in rng] == [
+        "'Dropped'!A1:I1",
+        "'Dropped'!A2:I2",
+    ]
+    (dropped_rows,) = [rows for rng, rows in sheet.written if rng == "'Dropped'!A2:I2"]
+    assert dropped_rows[0][-3:] == ["u3", "u3", "the cartoon"]
+    assert all("u3" not in text for text, _ in slack.posts)
+
+
+def test_run_topic_leaves_out_what_was_dropped_before(monkeypatch, judged, mention, frozen_now):
+    t, seen = judged
+    sheet = FakeSheet(
+        tabs=("Mentions", "Dropped"), rows=[["f", "p", "x", "a", "h", "t", "u9", "u9", "why"]]
+    )
+    monkeypatch.setattr(
+        monitor, "collect", lambda _topic, since, state: ([mention(url="u9", text="cartoon")], [])
+    )
+    log = run_topic(t, sheet, None, None, frozen_now - timedelta(days=7), False, None, None)
+    assert seen == [[]] and (log["new"], log["dropped"]) == (0, 0)
+
+
+def test_run_topic_keeps_the_judge_errors_in_the_log(
+    monkeypatch, judged, mention, frozen_now, capsys
+):
+    t, _ = judged
+    sheet = FakeSheet(tabs=("Mentions",), rows=[header()])
+    monkeypatch.setattr(
+        monitor, "collect", lambda _topic, since, state: ([mention(url="u1", text="fail")], [])
+    )
+    log = run_topic(t, sheet, None, None, frozen_now - timedelta(days=7), False, None, None)
+    assert log["errors"] == ["judge: one batch failed"] and log["new"] == 1
+    assert "judge: one batch failed" in capsys.readouterr().err
+
+
+def test_run_topic_dry_run_shows_the_dropped_mentions(
+    monkeypatch, judged, mention, frozen_now, capsys
+):
+    t, _ = judged
+    monkeypatch.setattr(
+        monitor,
+        "collect",
+        lambda _topic, since, state: ([mention(url="u1", text="a cartoon\nanvil")], []),
+    )
+    run_topic(t, None, None, None, frozen_now - timedelta(days=7), True, None, None)
+    out = capsys.readouterr().out
+    assert "  judge: 1 of 1 new not about the topic" in out
+    assert "  dropped: u1\n    a cartoon anvil\n    the cartoon" in out
+
+
+def test_run_topic_skips_the_judge_without_a_key_or_an_about(
+    monkeypatch, make_topic, mention, frozen_now
+):
+    called = []
+    monkeypatch.setattr(judge, "judge", lambda topic, mentions: called.append(1))
+    monkeypatch.setattr(monitor, "collect", lambda _topic, since, state: ([mention(url="u1")], []))
+    run_topic(make_topic(ABOUT="Acme"), None, None, None, frozen_now, True, None, None)  # no key
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-x")
+    monkeypatch.delenv("ABOUT")
+    run_topic(make_topic(), None, None, None, frozen_now, True, None, None)  # no ABOUT
+    assert called == []

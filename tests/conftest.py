@@ -46,6 +46,12 @@ VARS = {
     "BING_NEWS_MARKETS",
     "MASTODON_INSTANCES",
     "SOURCES_OFF",
+    "ABOUT",
+    "SHEET_DROPPED_TAB",
+    "ANTHROPIC_API_KEY",
+    "ANTHROPIC_AUTH_TOKEN",
+    "ANTHROPIC_FEDERATION_RULE_ID",
+    "JUDGE_MODEL",
 }
 NOW = datetime(2026, 12, 22, 12, 0, tzinfo=UTC)  # what the clock says in the tests that freeze it
 

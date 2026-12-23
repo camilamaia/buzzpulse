@@ -88,6 +88,12 @@ LOG = TabStyle(
     numbers=(3, 4, 5, 6, 7),
 )
 STATE = TabStyle(frozen=1, widths=(230, 230, 150), dates=(2,))
+DROPPED = TabStyle(
+    frozen=1,
+    widths=(140, 140, 120, 160, 160, 460, 240, 100, 360),
+    dates=(0, 1),
+    hidden=(7, 8),  # the key
+)
 
 
 def style_requests(sheet_id: int, style: TabStyle) -> list[dict]:
@@ -249,9 +255,10 @@ def style_tab(sheet: Sheets, title: str, style: TabStyle) -> None:
 
 
 def style_tabs(sheet: Sheets, topics: Sequence[Topic]) -> list[str]:
-    """Give every tab of the monitor that exists its look again: the topics' tabs, the Log and the State. Return the tabs styled."""
+    """Give every tab of the monitor that exists its look again: the topics' tabs and dropped tabs, the Log and the State. Return the tabs styled."""
     wanted = [
         *((t.tab, MENTIONS) for t in topics),
+        *((t.dropped_tab, DROPPED) for t in topics),
         (tab_name("log"), LOG),
         (tab_name("state"), STATE),
     ]
