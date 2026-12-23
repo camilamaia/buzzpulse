@@ -59,7 +59,10 @@ The `.env` is in `.gitignore`; keep it, and any service account key, out of comm
    columns too, so check it still tells the truth.
 
 5. **The lock file is current.** If you change a dependency in `pyproject.toml`, run
-   `uv lock` and commit `uv.lock` with it. CI installs with `--locked`.
+   `uv lock` and commit `uv.lock` with it. CI installs with `--locked`, and the fuzzing
+   image installs from it by hash. The image's own packages are pinned by hash too, in
+   `.clusterfuzzlite/requirements.txt`, compiled from `requirements.in` with the command
+   in that file.
 
 ## How the code is organized
 
@@ -88,6 +91,9 @@ The code follows the OpenSSF secure coding guide for Python; the short version i
 - Exceptions are specific (`FetchError`, `SlackError`, `ConfigError`) and never pass
   silently.
 - No `pickle`, `eval` or subprocess. Secrets are never logged.
+- The parsers of external input (the feeds, the text, the messages) have fuzz targets
+  in `fuzz/`, which ClusterFuzzLite runs on every pull request; a new kind of input
+  gets one too, with a seed in `fuzz/corpus/` (see [docs/fuzzing.md](docs/fuzzing.md)).
 - A workflow in `.github/workflows/` pins every action to a commit hash and grants the
   job only the permissions it uses.
 

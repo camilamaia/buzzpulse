@@ -4,6 +4,7 @@
 [![Lint](https://github.com/camilamaia/buzzpulse/actions/workflows/lint.yml/badge.svg)](https://github.com/camilamaia/buzzpulse/actions/workflows/lint.yml)
 [![Coverage](https://codecov.io/gh/camilamaia/buzzpulse/branch/main/graph/badge.svg)](https://codecov.io/gh/camilamaia/buzzpulse)
 [![Bandit](https://github.com/camilamaia/buzzpulse/actions/workflows/bandit.yml/badge.svg)](https://github.com/camilamaia/buzzpulse/actions/workflows/bandit.yml)
+[![ClusterFuzzLite](https://github.com/camilamaia/buzzpulse/actions/workflows/clusterfuzzlite.yml/badge.svg)](https://github.com/camilamaia/buzzpulse/actions/workflows/clusterfuzzlite.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/camilamaia/buzzpulse/badge)](https://scorecard.dev/viewer/?uri=github.com/camilamaia/buzzpulse)
 
 Monitor of mentions of a topic across social networks, forums and the press. A topic is
@@ -92,6 +93,8 @@ uv run buzzpulse             # keep running, every 5 minutes
 - [Development](docs/development.md): the tests, the lint and format checks and the
   layout of the package.
 - [Security](docs/security.md): how the code applies the OpenSSF guides.
+- [Fuzzing](docs/fuzzing.md): what fuzzing is, how the targets and the ClusterFuzzLite job
+  work, what the first runs found.
 
 The index of the folder is [docs/README.md](docs/README.md). To change the code, start
 with [CONTRIBUTING.md](CONTRIBUTING.md).

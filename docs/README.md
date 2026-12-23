@@ -11,7 +11,8 @@ subject:
 | [spreadsheet.md](spreadsheet.md) | The service account setup, the tabs the monitor keeps, the rules for editing them by hand, how values are written. |
 | [github-actions.md](github-actions.md) | The scheduled workflow, its two secrets, and what to expect from GitHub's schedules and minutes. |
 | [development.md](development.md) | The tests, the lint and format checks, the layout of the package and how the modules depend on each other. |
-| [security.md](security.md) | How the code applies the OpenSSF guides, the Bandit scan and the Scorecard. |
+| [security.md](security.md) | How the code applies the OpenSSF guides, the Bandit scan, the fuzzing and the Scorecard. |
+| [fuzzing.md](fuzzing.md) | What fuzzing is and how it works here: the loop, the coverage guidance, the three targets, the ClusterFuzzLite job, what the first runs found, running it locally, adding a target. |
 
 Where to start, by what you want to do:
 
@@ -23,3 +24,4 @@ Where to start, by what you want to do:
   `HEADLINE` and `EXCLUDE` variables in [configuration.md](configuration.md#topics).
 - **Change the code:** [development.md](development.md) and
   [security.md](security.md), plus [CONTRIBUTING.md](../CONTRIBUTING.md) at the root.
+- **Understand or extend the fuzzing:** [fuzzing.md](fuzzing.md).

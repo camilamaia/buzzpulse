@@ -36,6 +36,16 @@ FEED = b"<rss><channel><item><title>a</title></item><item><title>b</title></item
             id="doctype-and-entities",
         ),
         pytest.param(b"<rss><channel></rss>", "invalid XML", id="malformed"),
+        pytest.param(
+            b'<?xml version="1.0" encoding="UTF-7"?><rss/>',
+            "invalid XML: multi-byte encodings",
+            id="encoding-expat-cannot-read",  # found by fuzz/fuzz_rss_feed.py
+        ),
+        pytest.param(
+            b'<?xml version="1.0" encoding="nonsense"?><rss/>',
+            "invalid XML: unknown encoding",
+            id="encoding-unknown",
+        ),
     ],
 )
 def test_parse_xml_refuses_what_it_cannot_trust(doc, message):

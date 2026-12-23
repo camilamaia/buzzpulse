@@ -1,7 +1,17 @@
-# Keeps the pinned actions of the workflow current: one pull request per update, weekly.
+# Keeps the pinned dependencies current, one pull request per update, weekly: the actions
+# of the workflows, the base image and the uv image of the fuzzing Dockerfile, and the
+# packages the fuzzing image installs by hash.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /.clusterfuzzlite
+    schedule:
+      interval: weekly
+  - package-ecosystem: pip
+    directory: /.clusterfuzzlite
     schedule:
       interval: weekly

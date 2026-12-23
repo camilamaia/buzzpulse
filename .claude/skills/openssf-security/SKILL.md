@@ -105,5 +105,6 @@ it, and point to the compliant example in the rule. Prefer a fix over a warning.
 Use `references/project-practices.md`. For a repo like this one the practices that
 matter first are: no secrets in the repo and a secret scanner, dependency pinning plus
 vulnerability monitoring (Dependabot or `pip-audit`) with a short cooldown before
-upgrades, a `SECURITY.md` with a contact, protected main branch with review, and tests
-that include negative cases.
+upgrades, a `SECURITY.md` with a contact, protected main branch with review, tests
+that include negative cases, and a fuzz target in `fuzz/` for every parser of external
+input (ClusterFuzzLite runs them; `assert` is allowed there, as in the tests).

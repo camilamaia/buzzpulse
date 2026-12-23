@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:News="https://www.bing.com/news/search?q=acme&amp;format=rss">
+<channel>
+<title>acme - Bing News</title>
+<link>https://www.bing.com/news/search?q=acme&amp;format=rss</link>
+<description>Search results</description>
+<image>
+<url>http://www.bing.com/favicon.ico</url>
+<title>acme - Bing News</title>
+<link>https://www.bing.com/news/search?q=acme&amp;format=rss</link>
+</image>
+<copyright>Copyright</copyright>
+<pubDate>Tue, 23 Dec 2026 10:00:00 GMT</pubDate>
+<item>
+<title>Acme hires 200 engineers in Porto</title>
+<link>https://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;aid=&amp;tid=1&amp;url=https%3a%2f%2fwww.example.org%2fnews%2facme-hires&amp;c=1&amp;mkt=en-us</link>
+<description>The company said on Tuesday it would hire 200 engineers in Porto, its second office in Europe.</description>
+<pubDate>Tue, 23 Dec 2026 08:15:00 GMT</pubDate>
+<News:Source>Example Org</News:Source>
+<News:Image>https://www.bing.com/th?id=OVFT.abc&amp;pid=News</News:Image>
+</item>
+<item>
+<title>Opinion: what the Acme deal means</title>
+<link>https://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;aid=&amp;tid=2&amp;url=https%3a%2f%2fopinion.example.net%2facme-deal%3fref%3drss&amp;c=1&amp;mkt=en-us</link>
+<description>A deal worth &lt;b&gt;a lot&lt;/b&gt;, says our columnist.</description>
+<pubDate>Sun, 21 Dec 2026 22:40:00 GMT</pubDate>
+<News:Source>Opinion Example</News:Source>
+</item>
+</channel>
+</rss>

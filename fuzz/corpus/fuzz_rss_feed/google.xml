@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+<channel>
+<generator>NFE/5.0</generator>
+<title>"acme" - Google News</title>
+<link>https://news.google.com/search?q=acme&amp;hl=en-US&amp;gl=US&amp;ceid=US:en</link>
+<language>en-US</language>
+<webMaster>news-webmaster@google.com</webMaster>
+<copyright>2026 Google Inc.</copyright>
+<lastBuildDate>Tue, 23 Dec 2026 10:00:00 GMT</lastBuildDate>
+<description>Google News</description>
+<item>
+<title>Acme opens a data center in Lisbon - Example Times</title>
+<link>https://news.google.com/rss/articles/CBMiHmh0dHBzOi8vd3d3LmV4YW1wbGUuY29tL2FjbWUSAA?oc=5</link>
+<guid isPermaLink="false">CBMiHmh0dHBzOi8vd3d3LmV4YW1wbGUuY29tL2FjbWUSAA</guid>
+<pubDate>Tue, 23 Dec 2026 09:30:00 GMT</pubDate>
+<description>&lt;a href="https://news.google.com/rss/articles/CBMiHmh0dHBzOi8vd3d3LmV4YW1wbGUuY29tL2FjbWUSAA?oc=5" target="_blank"&gt;Acme opens a data center in Lisbon&lt;/a&gt;&amp;nbsp;&amp;nbsp;&lt;font color="#6f6f6f"&gt;Example Times&lt;/font&gt;</description>
+<source url="https://www.example.com">Example Times</source>
+</item>
+<item>
+<title>Why everyone is talking about Acme &amp; co. - The Daily Example</title>
+<link>https://news.google.com/rss/articles/CBMiJGh0dHBzOi8vZGFpbHkuZXhhbXBsZS5vcmcvYWNtZS1hbmQtY28SAA?oc=5</link>
+<guid isPermaLink="false">CBMiJGh0dHBzOi8vZGFpbHkuZXhhbXBsZS5vcmcvYWNtZS1hbmQtY28SAA</guid>
+<pubDate>Mon, 22 Dec 2026 18:05:00 GMT</pubDate>
+<description>&lt;a href="https://news.google.com/rss/articles/CBMiJGh0dHBzOi8vZGFpbHkuZXhhbXBsZS5vcmcvYWNtZS1hbmQtY28SAA?oc=5"&gt;Why everyone is talking about Acme &amp;amp; co.&lt;/a&gt;</description>
+<source url="https://daily.example.org">The Daily Example</source>
+<media:content url="https://daily.example.org/img/acme.jpg" medium="image"/>
+</item>
+</channel>
+</rss>

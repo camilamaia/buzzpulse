@@ -1,0 +1,2 @@
+# ClusterFuzzLite: the project is Python, so the fuzzers run under Atheris (fuzz/).
+language: python
