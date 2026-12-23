@@ -143,8 +143,9 @@ flowchart LR
   digest, every package is installed by hash (`requirements.txt`, and `uv.lock` for the
   package's own dependencies), and `.dockerignore` keeps `.env`, `.git` and `.venv` out
   of the image. Dependabot keeps the digests and the hashes current.
-- `.github/workflows/clusterfuzzlite.yml` runs the targets for five minutes on every
-  pull request and for an hour every Monday, as the section
+- `.github/workflows/clusterfuzzlite.yml` runs the targets for two minutes on every
+  pull request that touches the code, the fuzzing or the dependencies (a docs-only pull
+  request skips it) and for an hour every Monday, as the section
   [What happens on a pull request](#what-happens-on-a-pull-request) shows.
 
 ## From a target to an executable
@@ -181,7 +182,7 @@ sequenceDiagram
   B->>B: docker build with .clusterfuzzlite/Dockerfile
   B->>B: build.sh: 3 targets + corpus into /out
   B-->>GH: /out
-  GH->>R: mode code-change, 300 s
+  GH->>R: mode code-change, 120 s
   R->>R: libFuzzer runs each target from its seeds
   alt no crash
     R-->>GH: green job
@@ -191,8 +192,10 @@ sequenceDiagram
   end
 ```
 
-Every Monday the same job runs in batch mode for an hour, with the corpus the earlier
-runs accumulated. The job's token can only read the repository and its workflow runs,
+Every Monday the same job runs in batch mode for an hour. The corpus each run leaves
+behind goes up as an artifact and the next run starts from it, so the two minutes of a
+pull request begin where the last hour stopped instead of at the seeds; the build
+itself is always from scratch. The job's token can only read the repository and its workflow runs,
 plus write to the Security tab for the SARIF (Static Analysis Results Interchange
 Format, the report format the tab reads); no secret of the monitor is available to it.
 

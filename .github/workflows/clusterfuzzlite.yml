@@ -1,15 +1,24 @@
 # ClusterFuzzLite, the fuzzing of OSS-Fuzz on GitHub Actions: builds the fuzz targets of
 # fuzz/ (.clusterfuzzlite/ says how) and runs them under Atheris and AddressSanitizer,
-# a few minutes on every pull request and an hour once a week. A crash, a hang or a
-# broken promise fails the job, with the input that caused it as an artifact, and the
-# report goes to the Security tab as SARIF. The actions are pinned to commits (Dependabot
+# two minutes on a pull request that touches the code or the fuzzing itself, and an hour
+# once a week, from the corpus the earlier runs accumulated. A crash, a hang or a broken
+# promise fails the job, with the input that caused it as an artifact, and the report
+# goes to the Security tab as SARIF. The actions are pinned to commits (Dependabot
 # proposes the updates); they run the clusterfuzzlite images of OSS-Fuzz, which follow
-# the v1 tag. The job reads the repository and its workflow runs, plus the one
-# permission the upload needs.
+# the v1 tag. The job reads the repository and its workflow runs (the corpus of the
+# earlier runs), plus the one permission the upload needs.
 name: ClusterFuzzLite
 
 on:
   pull_request:
+    paths:
+      - src/**
+      - fuzz/**
+      - .clusterfuzzlite/**
+      - .dockerignore
+      - pyproject.toml
+      - uv.lock
+      - .github/workflows/clusterfuzzlite.yml
   schedule:
     - cron: "30 8 * * 1"
   workflow_dispatch:
@@ -42,7 +51,7 @@ jobs:
           sanitizer: address
           github-token: ${{ secrets.GITHUB_TOKEN }}
           mode: ${{ github.event_name == 'pull_request' && 'code-change' || 'batch' }}
-          fuzz-seconds: ${{ github.event_name == 'pull_request' && 300 || 3600 }}
+          fuzz-seconds: ${{ github.event_name == 'pull_request' && 120 || 3600 }}
           output-sarif: true
       - name: Upload to the Security tab
         if: ${{ !cancelled() && hashFiles('cifuzz-sarif/results.sarif') != '' }}

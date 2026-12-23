@@ -26,7 +26,7 @@ external input (a search RSS feed, a piece of text, the mentions of a run), feed
 the code that parses it and states what that code promises as assertions.
 [ClusterFuzzLite](https://google.github.io/clusterfuzzlite/) runs them under
 [Atheris](https://github.com/google/atheris) and AddressSanitizer on every pull request
-and once a week (`.github/workflows/clusterfuzzlite.yml`); the suite runs each one on
+that touches the code and once a week (`.github/workflows/clusterfuzzlite.yml`); the suite runs each one on
 its seed corpus (`fuzz/corpus/`) and a few hostile inputs, without Atheris, in
 `tests/test_fuzz_targets.py`. How fuzzing works, how to run it on your machine and how
 to add a target are in [Fuzzing](fuzzing.md).

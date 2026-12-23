@@ -34,7 +34,7 @@ What that means here:
 - [ClusterFuzzLite](https://google.github.io/clusterfuzzlite/), the fuzzing of OSS-Fuzz
   on GitHub Actions, runs the fuzz targets of `fuzz/` under
   [Atheris](https://github.com/google/atheris) and AddressSanitizer on every pull
-  request and once a week (`.github/workflows/clusterfuzzlite.yml`; `.clusterfuzzlite/`
+  request that touches the code and once a week (`.github/workflows/clusterfuzzlite.yml`; `.clusterfuzzlite/`
   says how they are built: the base image and the uv image pinned by digest, every
   package installed by hash, no secret in the image). A target takes one kind of
   external input (a search RSS feed, a piece of text, the mentions of a run) and feeds
