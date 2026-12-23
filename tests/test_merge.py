@@ -23,7 +23,9 @@ def test_merge_refreshes_the_metrics_of_a_known_mention(mention):
 
 
 def test_merge_ignores_a_manual_row_without_a_key(mention):
-    manual = pad(["", "", "manual (linkedin)", "Ann", "", 5, "", "", "", "", "", "text", "https://x", "", ""])
+    manual = pad(
+        ["", "", "manual (linkedin)", "Ann", "", 5, "", "", "", "", "", "text", "https://x", "", ""]
+    )
     assert merge([manual], [mention(url="u1")]) == ([mention(url="u1")], {})
 
 
@@ -45,7 +47,13 @@ def test_merge_never_refreshes_x(mention):
 
 def test_merge_keeps_one_row_per_news_title(mention):
     rows = [to_row(mention(source="googlenews", url="g1", text="Acme raises $10M"))]
-    new, _ = merge(rows, [mention(source="bingnews", url="b1", text="ACME raises $10M!"), mention(source="bingnews", url="b2", text="Other")])
+    new, _ = merge(
+        rows,
+        [
+            mention(source="bingnews", url="b1", text="ACME raises $10M!"),
+            mention(source="bingnews", url="b2", text="Other"),
+        ],
+    )
     assert [m["url"] for m in new] == ["b2"]
 
 

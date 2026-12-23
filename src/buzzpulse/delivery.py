@@ -19,8 +19,15 @@ HIGHLIGHT = 1000  # followers from which a mention gets its own Slack message
 SKIPPED = "skipped"  # in O: not sent, by --slack-since or --mark-slack-sent
 
 
-def send_slack(sheet: Sheets | None, topic: Topic, slack: Slack | None, rows: list[list], dry_run: bool,
-               since: datetime | None, label: str | None) -> int:
+def send_slack(
+    sheet: Sheets | None,
+    topic: Topic,
+    slack: Slack | None,
+    rows: list[list],
+    dry_run: bool,
+    since: datetime | None,
+    label: str | None,
+) -> int:
     """Send the rows with a Key and no Slack sent time (or show them, in dry-run), then record the time in O. Return how many went.
 
     Rows posted before `since` are marked skipped instead. A Google News link resolved
@@ -46,12 +53,22 @@ def send_slack(sheet: Sheets | None, topic: Topic, slack: Slack | None, rows: li
     finally:
         if not dry_run and sheet is not None:
             when = stamp()
-            data = [(a1(topic.tab, f"O{n}"), [[when]]) for n in sent] + [(a1(topic.tab, f"O{n}"), [[SKIPPED]]) for n in skipped]
-            data += [(a1(topic.tab, f"M{n}"), [[url_of[n][1]]]) for n in sent if url_of[n][1] != url_of[n][0]]
+            data = [(a1(topic.tab, f"O{n}"), [[when]]) for n in sent] + [
+                (a1(topic.tab, f"O{n}"), [[SKIPPED]]) for n in skipped
+            ]
+            data += [
+                (a1(topic.tab, f"M{n}"), [[url_of[n][1]]])
+                for n in sent
+                if url_of[n][1] != url_of[n][0]
+            ]
             sheet.write_many(data)
     if skipped:
         print(f"  slack: {len(skipped)} older than --slack-since marked {SKIPPED}")
-    print(f"  slack: {len(sent)} mentions in {len(messages)} messages" if sent else "  slack: nothing new")
+    print(
+        f"  slack: {len(sent)} mentions in {len(messages)} messages"
+        if sent
+        else "  slack: nothing new"
+    )
     return len(sent)
 
 

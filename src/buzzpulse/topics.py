@@ -47,7 +47,9 @@ from buzzpulse.errors import ConfigError
 
 __all__ = ["NAME", "UNNAMED", "Topic", "cli_topic", "load_topics", "prefix_of"]
 
-NAME = re.compile(r"[a-z0-9][a-z0-9_-]*\Z")  # a topic name: the base of its variables and the label in the log
+NAME = re.compile(
+    r"[a-z0-9][a-z0-9_-]*\Z"
+)  # a topic name: the base of its variables and the label in the log
 UNNAMED = "mentions"  # the name of the single topic read from the unprefixed variables
 
 
@@ -78,8 +80,12 @@ class Topic:
     name: str  # label in the output and in the log
     tab: str  # spreadsheet tab with the data
     terms: tuple[str, ...]  # the search terms, as given
-    pattern: re.Pattern  # a hit must name the topic (Hacker News, Mastodon, Discourse, news snippets)
-    headline: re.Pattern  # a news headline must match this (Google and Bing also match looser words)
+    pattern: (
+        re.Pattern
+    )  # a hit must name the topic (Hacker News, Mastodon, Discourse, news snippets)
+    headline: (
+        re.Pattern
+    )  # a news headline must match this (Google and Bing also match looser words)
     exclude: re.Pattern | None  # drop hits whose text matches: another thing with the same name
     bluesky: tuple[str, ...]  # searchPosts queries
     bluesky_domain: str | None  # posts linking to this domain, even without naming the topic
@@ -88,7 +94,9 @@ class Topic:
     mastodon: tuple[str, ...]  # hashtags, without the #
     discourse: tuple[str, ...]
     x: str  # X recent search query
-    x_start: str | None  # where the first X scan starts (ISO, within the last 7 days); None: from now
+    x_start: (
+        str | None
+    )  # where the first X scan starts (ISO, within the last 7 days); None: from now
     slack_channel_id: str | None  # chat.postMessage target
     slack_webhook: str | None  # incoming webhook, the alternative to the channel id
     slack_channel: str | None  # the channel's name, for the readers; None when unknown
@@ -107,21 +115,30 @@ class Topic:
 
         terms = env_list(prefix + "TERMS")
         if not terms:
-            what = f"the search terms of topic {name!r}" if prefix else "the search terms (or TOPICS, for several topics)"
+            what = (
+                f"the search terms of topic {name!r}"
+                if prefix
+                else "the search terms (or TOPICS, for several topics)"
+            )
             raise ConfigError(f"{prefix}TERMS is not set: {what}")
         bare = [_bare(t) for t in terms]
         try:
-            pattern = _regex(get("PATTERN")) or re.compile("|".join(re.escape(b) for b in bare), re.I)
+            pattern = _regex(get("PATTERN")) or re.compile(
+                "|".join(re.escape(b) for b in bare), re.I
+            )
             headline = _regex(get("HEADLINE")) or pattern
             exclude = _regex(get("EXCLUDE"))
         except ConfigError as e:
             raise ConfigError(f"topic {name!r}: {e}") from e
         hashtags = env_list(prefix + "HASHTAGS") or tuple(
-            dict.fromkeys(tag for tag in (re.sub(r"[^0-9a-z_]", "", b.lower()) for b in bare) if tag)
+            dict.fromkeys(
+                tag for tag in (re.sub(r"[^0-9a-z_]", "", b.lower()) for b in bare) if tag
+            )
         )
         return cls(
             name=name,
-            tab=get("SHEET_TAB") or (f"{name[:1].upper()}{name[1:]} mentions" if prefix else "Mentions"),
+            tab=get("SHEET_TAB")
+            or (f"{name[:1].upper()}{name[1:]} mentions" if prefix else "Mentions"),
             terms=terms,
             pattern=pattern,
             headline=headline,

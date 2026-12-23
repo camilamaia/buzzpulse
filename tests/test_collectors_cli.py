@@ -24,12 +24,15 @@ def test_since_arg_defaults_to_seven_days_ago(frozen_now):
 
 def test_print_table_writes_the_count_and_a_markdown_table(capsys):
     print_table([{"likes": 3, "text": "hi"}], TABLE, datetime(2026, 12, 6, tzinfo=UTC))
-    assert capsys.readouterr().out == "1 posts since 2026-12-06\n\n| Likes | Text |\n| --- | --- |\n| 3 | hi |\n"
+    assert (
+        capsys.readouterr().out
+        == "1 posts since 2026-12-06\n\n| Likes | Text |\n| --- | --- |\n| 3 | hi |\n"
+    )
 
 
 @pytest.fixture
 def command(monkeypatch, tmp_path):
-    """The command of a collector, run from an empty directory (no .env) with TERMS=acme; the arguments go in."""
+    """Run the command of a collector from an empty directory (no .env) with TERMS=acme; the arguments go in."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("TERMS", "acme")
 
@@ -50,7 +53,10 @@ def test_run_fetches_for_the_topic_sorts_and_writes_the_json(command, tmp_path, 
 
     run("doc", fetch, TABLE)
     assert seen == [("mentions", datetime(2026, 12, 6, tzinfo=UTC))]
-    assert json.loads(out.read_text()) == [{"likes": 5, "text": "high"}, {"likes": 1, "text": "low"}]
+    assert json.loads(out.read_text()) == [
+        {"likes": 5, "text": "high"},
+        {"likes": 1, "text": "low"},
+    ]
     assert "| 5 | high |\n| 1 | low |\n" in capsys.readouterr().out
 
 

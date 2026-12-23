@@ -11,7 +11,11 @@ from buzzpulse.env import env_list, load_dotenv, tab_name
     ("line", "value"),
     [
         pytest.param('T_A="one"', "one", id="double-quotes"),
-        pytest.param('T_A="acme.io",acmeio', '"acme.io",acmeio', id="a-quoted-term-in-a-list-keeps-its-quotes"),
+        pytest.param(
+            'T_A="acme.io",acmeio',
+            '"acme.io",acmeio',
+            id="a-quoted-term-in-a-list-keeps-its-quotes",
+        ),
         pytest.param("T_A='\"acme cloud\"'", '"acme cloud"', id="single-quotes-around-double-ones"),
         pytest.param("T_A = spaced ", "spaced", id="spaces-around"),
     ],
@@ -52,7 +56,11 @@ def test_env_list_unset_takes_the_default():
 
 
 def test_tab_name_defaults():
-    assert (tab_name("overview"), tab_name("log"), tab_name("state")) == ("Overview", "Log", "State")
+    assert (tab_name("overview"), tab_name("log"), tab_name("state")) == (
+        "Overview",
+        "Log",
+        "State",
+    )
 
 
 def test_tab_name_reads_the_variable(monkeypatch):

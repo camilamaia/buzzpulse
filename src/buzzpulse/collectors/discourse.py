@@ -48,7 +48,11 @@ def search(forum: str, query: str, since: datetime) -> list[dict]:
     without views.
     """
     try:
-        data = get(forum, "/search.json", q=f"{query} after:{since.date() - timedelta(days=1)} order:latest")
+        data = get(
+            forum,
+            "/search.json",
+            q=f"{query} after:{since.date() - timedelta(days=1)} order:latest",
+        )
     except FetchError as e:
         print(f"{forum}: {e}", file=sys.stderr)
         return []
@@ -59,8 +63,14 @@ def search(forum: str, query: str, since: datetime) -> list[dict]:
         if "views" not in topic:
             try:
                 full = get(forum, f"/t/{p['topic_id']}.json")
-                topic = {**topic, "views": full.get("views"), "posts_count": full.get("posts_count"),
-                         "like_count": full.get("like_count"), "slug": full.get("slug"), "title": full.get("title")}
+                topic = {
+                    **topic,
+                    "views": full.get("views"),
+                    "posts_count": full.get("posts_count"),
+                    "like_count": full.get("like_count"),
+                    "slug": full.get("slug"),
+                    "title": full.get("title"),
+                }
                 topics[p["topic_id"]] = topic
             except FetchError as e:
                 print(f"{forum} topic {p['topic_id']}: {e}", file=sys.stderr)
@@ -93,7 +103,9 @@ def normalize(r: dict) -> dict:
     }
 
 
-def fetch(since: datetime, queries: Sequence[str], pattern: re.Pattern, hosts: Sequence[str] | None = None) -> list[dict]:
+def fetch(
+    since: datetime, queries: Sequence[str], pattern: re.Pattern, hosts: Sequence[str] | None = None
+) -> list[dict]:
     """Mentions since `since` across the forums (`hosts`, default DISCOURSE_FORUMS), deduplicated, only those whose post or topic title matches `pattern`."""
     seen: dict[str, dict] = {}
     for forum in forums() if hosts is None else hosts:
@@ -111,8 +123,16 @@ def fetch(since: datetime, queries: Sequence[str], pattern: re.Pattern, hosts: S
 TABLE = cli.Table(
     noun="posts",
     columns=("Forum", "Author", "Views", "Likes", "Replies", "Date", "Topic", "Link"),
-    cells=lambda m: (m["extra"]["forum"], m["handle"].split("@")[0], m["views"] or "?", m["likes"], m["comments"],
-                     m["posted_at"][:10], one_line(m["extra"]["topic_title"] or "", 80), m["url"]),
+    cells=lambda m: (
+        m["extra"]["forum"],
+        m["handle"].split("@")[0],
+        m["views"] or "?",
+        m["likes"],
+        m["comments"],
+        m["posted_at"][:10],
+        one_line(m["extra"]["topic_title"] or "", 80),
+        m["url"],
+    ),
     sort_key=lambda m: (m["views"] or 0, m["likes"]),
 )
 

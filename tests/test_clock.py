@@ -67,10 +67,26 @@ def test_with_tz_fills_the_label_into_the_headers():
 @pytest.mark.parametrize(
     ("cell", "expected"),
     [
-        pytest.param("2026-12-22 09:30:00", datetime(2026, 12, 22, 9, 30, tzinfo=UTC), id="the-text-the-monitor-writes"),
-        pytest.param(45000.5, datetime(1899, 12, 30, tzinfo=UTC) + timedelta(days=45000.5), id="a-date-typed-by-hand-is-a-serial-number"),
-        pytest.param("2026-12-22T09:30:00+02:00", datetime(2026, 12, 22, 7, 30, tzinfo=UTC), id="iso-with-an-offset"),
-        pytest.param("2026-12-22T09:30:00", datetime(2026, 12, 22, 9, 30, tzinfo=UTC), id="iso-naive-is-in-the-zone"),
+        pytest.param(
+            "2026-12-22 09:30:00",
+            datetime(2026, 12, 22, 9, 30, tzinfo=UTC),
+            id="the-text-the-monitor-writes",
+        ),
+        pytest.param(
+            45000.5,
+            datetime(1899, 12, 30, tzinfo=UTC) + timedelta(days=45000.5),
+            id="a-date-typed-by-hand-is-a-serial-number",
+        ),
+        pytest.param(
+            "2026-12-22T09:30:00+02:00",
+            datetime(2026, 12, 22, 7, 30, tzinfo=UTC),
+            id="iso-with-an-offset",
+        ),
+        pytest.param(
+            "2026-12-22T09:30:00",
+            datetime(2026, 12, 22, 9, 30, tzinfo=UTC),
+            id="iso-naive-is-in-the-zone",
+        ),
         pytest.param("", None, id="empty"),
         pytest.param(None, None, id="none"),
         pytest.param(True, None, id="a-bool-is-not-a-serial-number"),

@@ -23,7 +23,18 @@ from buzzpulse.collectors.rss import fetch_items
 from buzzpulse.collectors.text import one_line
 from buzzpulse.env import env_list
 
-__all__ = ["DEFAULT_MARKETS", "RSS", "TABLE", "feed", "fetch", "main", "markets", "normalize", "real_url", "source_of"]
+__all__ = [
+    "DEFAULT_MARKETS",
+    "RSS",
+    "TABLE",
+    "feed",
+    "fetch",
+    "main",
+    "markets",
+    "normalize",
+    "real_url",
+    "source_of",
+]
 
 RSS = "https://www.bing.com/news/search"
 DEFAULT_MARKETS = ("en-US",)  # BING_NEWS_MARKETS overrides
@@ -78,7 +89,9 @@ def normalize(item: ET.Element, mkt: str, pattern: re.Pattern) -> dict:
     }
 
 
-def fetch(since: datetime, queries: Sequence[str], relevant: re.Pattern, pattern: re.Pattern) -> list[dict]:
+def fetch(
+    since: datetime, queries: Sequence[str], relevant: re.Pattern, pattern: re.Pattern
+) -> list[dict]:
     """Articles since `since` across all markets, deduplicated: headline matches `relevant` or the snippet names `pattern`."""
     seen: dict[str, dict] = {}
     for q in queries:
@@ -96,14 +109,24 @@ def fetch(since: datetime, queries: Sequence[str], relevant: re.Pattern, pattern
 TABLE = cli.Table(
     noun="articles",
     columns=("Outlet", "Domain", "Date", "Title", "Link"),
-    cells=lambda m: (m["author"], m["handle"], m["posted_at"][:10], one_line(m["text"], 100), m["url"]),
+    cells=lambda m: (
+        m["author"],
+        m["handle"],
+        m["posted_at"][:10],
+        one_line(m["text"], 100),
+        m["url"],
+    ),
     sort_key=lambda m: m["posted_at"],
 )
 
 
 def main() -> None:
     """Command line: print the table and, with --json, write the records."""
-    cli.run(__doc__, lambda topic, since, _args: fetch(since, topic.news, topic.headline, topic.pattern), TABLE)
+    cli.run(
+        __doc__,
+        lambda topic, since, _args: fetch(since, topic.news, topic.headline, topic.pattern),
+        TABLE,
+    )
 
 
 if __name__ == "__main__":

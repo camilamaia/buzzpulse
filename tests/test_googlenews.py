@@ -11,7 +11,15 @@ from unittest.mock import Mock
 import pytest
 
 from buzzpulse.collectors import googlenews
-from buzzpulse.collectors.googlenews import _from_b64, _http, editions, feed, fetch, normalize, resolve_url
+from buzzpulse.collectors.googlenews import (
+    _from_b64,
+    _http,
+    editions,
+    feed,
+    fetch,
+    normalize,
+    resolve_url,
+)
 from buzzpulse.collectors.rss import parse_xml
 
 SINCE = datetime(2026, 12, 15, tzinfo=UTC)
@@ -22,9 +30,16 @@ def rss(*items: str) -> bytes:
     return b"<rss><channel>" + "".join(items).encode() + b"</channel></rss>"
 
 
-def item(title: str, guid: str = "g1", date: str = "Mon, 22 Dec 2026 10:00:00 GMT", link: str = "https://news.google.com/rss/articles/abc") -> str:
-    return (f"<item><title>{title}</title><link>{link}</link><guid>{guid}</guid><pubDate>{date}</pubDate>"
-            '<source url="https://www.example.com">Example</source></item>')
+def item(
+    title: str,
+    guid: str = "g1",
+    date: str = "Mon, 22 Dec 2026 10:00:00 GMT",
+    link: str = "https://news.google.com/rss/articles/abc",
+) -> str:
+    return (
+        f"<item><title>{title}</title><link>{link}</link><guid>{guid}</guid><pubDate>{date}</pubDate>"
+        '<source url="https://www.example.com">Example</source></item>'
+    )
 
 
 def items(*docs: str) -> list:
@@ -58,16 +73,22 @@ def test_feed_asks_the_search_rss_for_the_edition(monkeypatch):
     fetch_items = Mock(return_value=[])
     monkeypatch.setattr(googlenews, "fetch_items", fetch_items)
     assert feed("acme cloud", "en-US", "US", "US:en") == []
-    fetch_items.assert_called_once_with("https://news.google.com/rss/search?q=acme+cloud&hl=en-US&gl=US&ceid=US%3Aen")
+    fetch_items.assert_called_once_with(
+        "https://news.google.com/rss/search?q=acme+cloud&hl=en-US&gl=US&ceid=US%3Aen"
+    )
 
 
 def test_fetch_keeps_the_relevant_headlines_since_the_date_once_per_guid(monkeypatch):
-    monkeypatch.setattr(googlenews, "feed", lambda q, hl, gl, ceid: items(
-        item("Acme raises - Example", "g1"),
-        item("Acme raises - Example", "g1"),
-        item("Old news about Acme", "g2", date="Mon, 01 Dec 2026 10:00:00 GMT"),
-        item("Unrelated", "g3"),
-    ))
+    monkeypatch.setattr(
+        googlenews,
+        "feed",
+        lambda q, hl, gl, ceid: items(
+            item("Acme raises - Example", "g1"),
+            item("Acme raises - Example", "g1"),
+            item("Old news about Acme", "g2", date="Mon, 01 Dec 2026 10:00:00 GMT"),
+            item("Unrelated", "g3"),
+        ),
+    )
     mentions = fetch(SINCE, ["acme"], relevant=re.compile("acme", re.I), pattern=re.compile("acme"))
     assert [m["extra"]["guid"] for m in mentions] == ["g1"]
     assert mentions[0]["extra"]["topic_in_title"] is False  # the exact pattern is case-sensitive
@@ -79,13 +100,16 @@ def test_fetch_runs_every_query_in_every_edition(monkeypatch):
     monkeypatch.setattr(googlenews, "feed", feeds)
     assert fetch(SINCE, ["acme", "acme.io"], ANY, ANY) == []
     assert [call.args for call in feeds.call_args_list] == [
-        ("acme", "en-US", "US", "US:en"), ("acme", "de", "DE", "DE:de"), ("acme.io", "en-US", "US", "US:en"), ("acme.io", "de", "DE", "DE:de"),
+        ("acme", "en-US", "US", "US:en"),
+        ("acme", "de", "DE", "DE:de"),
+        ("acme.io", "en-US", "US", "US:en"),
+        ("acme.io", "de", "DE", "DE:de"),
     ]
 
 
 @pytest.fixture
 def cache(monkeypatch) -> dict:
-    """The resolver's cache, empty for the test."""
+    """Empty the resolver's cache for the test."""
     resolved: dict[str, str] = {}
     monkeypatch.setattr(googlenews, "RESOLVED", resolved)
     return resolved
@@ -113,7 +137,7 @@ def test_resolve_url_asks_the_page_for_a_new_style_id(monkeypatch, cache):
     url = f"https://news.google.com/rss/articles/{NEW_ID}?oc=5"
     assert resolve_url(url) == "https://example.com/story"
     assert http.call_args_list[0].args == (url,)
-    batch_url, = http.call_args_list[1].args
+    (batch_url,) = http.call_args_list[1].args
     assert batch_url.endswith("/batchexecute")
     assert b"SIG" in http.call_args_list[1].kwargs["data"]
     assert http.call_count == 2
@@ -127,7 +151,9 @@ def test_resolve_url_keeps_the_redirect_when_the_page_has_no_signature(monkeypat
     assert resolve_url(url) == url
 
 
-def test_resolve_url_keeps_the_redirect_for_the_run_when_the_network_fails(monkeypatch, cache, capsys):
+def test_resolve_url_keeps_the_redirect_for_the_run_when_the_network_fails(
+    monkeypatch, cache, capsys
+):
     http = Mock(side_effect=OSError("timed out"))
     monkeypatch.setattr(googlenews, "_http", http)
     url = f"https://news.google.com/rss/articles/{NEW_ID}?oc=5"
@@ -137,11 +163,14 @@ def test_resolve_url_keeps_the_redirect_for_the_run_when_the_network_fails(monke
     assert http.call_count == 1  # cached as unresolved; the next run tries again
 
 
-@pytest.mark.parametrize("gn_id", [
-    pytest.param("a", id="bad-padding"),
-    pytest.param("!!!", id="not-base64"),
-    pytest.param("aGVsbG8", id="no-url-inside"),
-])
+@pytest.mark.parametrize(
+    "gn_id",
+    [
+        pytest.param("a", id="bad-padding"),
+        pytest.param("!!!", id="not-base64"),
+        pytest.param("aGVsbG8", id="no-url-inside"),
+    ],
+)
 def test_from_b64_of_an_id_without_a_url_is_none(gn_id):
     assert _from_b64(gn_id) is None
 
@@ -149,7 +178,10 @@ def test_from_b64_of_an_id_without_a_url_is_none(gn_id):
 def test_http_asks_as_a_browser_and_decodes_the_answer(monkeypatch):
     urlopen = Mock(return_value=contextlib.nullcontext(io.BytesIO(b"caf\xc3\xa9 \xff")))
     monkeypatch.setattr(googlenews.urllib.request, "urlopen", urlopen)
-    assert _http("https://news.google.com/x", data=b"f.req=1", headers={"Content-Type": "text/plain"}) == "caf\u00e9 \ufffd"
+    assert (
+        _http("https://news.google.com/x", data=b"f.req=1", headers={"Content-Type": "text/plain"})
+        == "caf\u00e9 \ufffd"
+    )
     (req,) = urlopen.call_args.args
     assert (req.full_url, req.data) == ("https://news.google.com/x", b"f.req=1")
     assert req.get_header("User-agent").startswith("Mozilla/5.0")

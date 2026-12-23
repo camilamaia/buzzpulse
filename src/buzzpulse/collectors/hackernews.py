@@ -82,7 +82,11 @@ def fetch(since: datetime, queries: Sequence[str], pattern: re.Pattern) -> list[
     seen: dict[str, dict] = {}
     for q in queries:
         for h in search(q, since):
-            haystack = " ".join(filter(None, [h.get("title"), h.get("story_text"), h.get("comment_text"), h.get("url")]))
+            haystack = " ".join(
+                filter(
+                    None, [h.get("title"), h.get("story_text"), h.get("comment_text"), h.get("url")]
+                )
+            )
             if pattern.search(haystack):
                 seen.setdefault(h["objectID"], h)
     karma: dict[str, int] = {}
@@ -97,15 +101,24 @@ def fetch(since: datetime, queries: Sequence[str], pattern: re.Pattern) -> list[
 TABLE = cli.Table(
     noun="items",
     columns=("Kind", "Author", "Followers", "Replies", "Date", "Text", "Link"),
-    cells=lambda m: (m["extra"]["kind"], m["handle"], m["author_followers"], m["comments"], m["posted_at"][:10],
-                     one_line(m["text"], 90), m["url"]),
+    cells=lambda m: (
+        m["extra"]["kind"],
+        m["handle"],
+        m["author_followers"],
+        m["comments"],
+        m["posted_at"][:10],
+        one_line(m["text"], 90),
+        m["url"],
+    ),
     sort_key=lambda m: (m["comments"], m["author_followers"]),
 )
 
 
 def main() -> None:
     """Command line: print the table and, with --json, write the records."""
-    cli.run(__doc__, lambda topic, since, _args: fetch(since, topic.hackernews, topic.pattern), TABLE)
+    cli.run(
+        __doc__, lambda topic, since, _args: fetch(since, topic.hackernews, topic.pattern), TABLE
+    )
 
 
 if __name__ == "__main__":
