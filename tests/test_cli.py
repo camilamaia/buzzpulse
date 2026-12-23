@@ -17,14 +17,49 @@ from buzzpulse.topics import load_topics
 def test_parser_defaults():
     args = build_parser().parse_args([])
     assert (args.interval, args.days, args.x_interval, args.slack_since) == (300, 7, 600, None)
-    assert not (args.once or args.dry_run or args.no_x or args.no_slack or args.mark_slack_sent or args.style_tabs)
+    assert not (
+        args.once
+        or args.dry_run
+        or args.no_x
+        or args.no_slack
+        or args.mark_slack_sent
+        or args.style_tabs
+    )
 
 
 def test_parser_reads_every_option():
-    args = build_parser().parse_args(["--once", "--dry-run", "--interval", "60", "--days", "3", "--x-interval", "120",
-                                      "--slack-since", "2026-12-08T12:00", "--no-x", "--no-slack", "--mark-slack-sent", "--style-tabs"])
-    assert (args.once, args.dry_run, args.no_x, args.no_slack, args.mark_slack_sent, args.style_tabs) == (True,) * 6
-    assert (args.interval, args.days, args.x_interval, args.slack_since) == (60, 3, 120, "2026-12-08T12:00")
+    args = build_parser().parse_args(
+        [
+            "--once",
+            "--dry-run",
+            "--interval",
+            "60",
+            "--days",
+            "3",
+            "--x-interval",
+            "120",
+            "--slack-since",
+            "2026-12-08T12:00",
+            "--no-x",
+            "--no-slack",
+            "--mark-slack-sent",
+            "--style-tabs",
+        ]
+    )
+    assert (
+        args.once,
+        args.dry_run,
+        args.no_x,
+        args.no_slack,
+        args.mark_slack_sent,
+        args.style_tabs,
+    ) == (True,) * 6
+    assert (args.interval, args.days, args.x_interval, args.slack_since) == (
+        60,
+        3,
+        120,
+        "2026-12-08T12:00",
+    )
 
 
 @pytest.mark.parametrize("raw", [None, ""])
@@ -96,7 +131,9 @@ def test_senders_skip_a_topic_whose_credential_is_missing(monkeypatch):
 
 
 def test_announce_says_which_steps_are_on_and_how_often_it_runs(capsys):
-    announce(build_parser().parse_args([]), sheet="a sheet", slacks={"acme": "a sender"}, with_x=True)
+    announce(
+        build_parser().parse_args([]), sheet="a sheet", slacks={"acme": "a sender"}, with_x=True
+    )
     out, err = capsys.readouterr()
     assert out == "X on · spreadsheet on · slack acme · every 300s\n"
     assert err == ""
@@ -114,7 +151,9 @@ def test_loop_runs_once_with_the_window_and_the_slack_since(monkeypatch):
     monkeypatch.setattr(cli, "run_once", lambda *args: runs.append(args))
     args = build_parser().parse_args(["--once", "--days", "3", "--slack-since", "2026-12-08T12:00"])
     loop(args, topics=("t",), sheet="a sheet", slacks={}, with_x=True)
-    assert runs == [(("t",), "a sheet", {}, 3, True, False, datetime(2026, 12, 8, 12, 0, tzinfo=UTC))]
+    assert runs == [
+        (("t",), "a sheet", {}, 3, True, False, datetime(2026, 12, 8, 12, 0, tzinfo=UTC))
+    ]
 
 
 def test_loop_outlives_a_failing_run(monkeypatch, capsys):
@@ -129,7 +168,11 @@ def test_loop_outlives_a_failing_run(monkeypatch, capsys):
 def test_loop_sleeps_between_runs_and_polls_x_by_its_own_interval(monkeypatch):
     """--interval 300 and --x-interval 600: X is polled on the first run and every second one after it."""
     polled, slept, now = [], [], [1000.0]
-    monkeypatch.setattr(cli, "run_once", lambda topics, sheet, slacks, days, with_x, dry_run, since: polled.append(with_x))
+    monkeypatch.setattr(
+        cli,
+        "run_once",
+        lambda topics, sheet, slacks, days, with_x, dry_run, since: polled.append(with_x),
+    )
     monkeypatch.setattr(cli.time, "time", lambda: now[0])
 
     def sleep(seconds):
@@ -162,17 +205,27 @@ def test_main_with_mark_slack_sent_marks_and_exits(monkeypatch, command):
     monkeypatch.setenv("TERMS", "acme")
     monkeypatch.setattr(cli.Sheets, "from_env", lambda: "a sheet")
     marked = []
-    monkeypatch.setattr(cli, "mark_slack_sent", lambda sheet, topics: marked.append((sheet, [t.name for t in topics])))
+    monkeypatch.setattr(
+        cli,
+        "mark_slack_sent",
+        lambda sheet, topics: marked.append((sheet, [t.name for t in topics])),
+    )
     monkeypatch.setattr(cli, "loop", lambda *args: pytest.fail("the loop must not run"))
     command("--mark-slack-sent")
     assert marked == [("a sheet", ["mentions"])]
 
 
-def test_main_with_style_tabs_styles_the_tabs_rewrites_the_overview_and_exits(monkeypatch, command, capsys):
+def test_main_with_style_tabs_styles_the_tabs_rewrites_the_overview_and_exits(
+    monkeypatch, command, capsys
+):
     monkeypatch.setenv("TERMS", "acme")
     monkeypatch.setattr(cli.Sheets, "from_env", lambda: "a sheet")
     done = []
-    monkeypatch.setattr(cli, "style_tabs", lambda sheet, topics: done.append(("styled", sheet)) or ["Mentions", "Log"])
+    monkeypatch.setattr(
+        cli,
+        "style_tabs",
+        lambda sheet, topics: done.append(("styled", sheet)) or ["Mentions", "Log"],
+    )
     monkeypatch.setattr(cli, "write_notes", lambda sheet, topics: done.append(("notes", sheet)))
     monkeypatch.setattr(cli, "loop", lambda *args: pytest.fail("the loop must not run"))
     command("--style-tabs")
@@ -186,7 +239,11 @@ def test_main_in_dry_run_touches_neither_x_nor_slack(monkeypatch, command, capsy
     monkeypatch.setenv("SLACK_WEBHOOK_URL", "https://hooks.slack.com/services/x")
     monkeypatch.setattr(cli.Sheets, "from_env", lambda: None)
     runs = []
-    monkeypatch.setattr(cli, "loop", lambda args, topics, sheet, slacks, with_x: runs.append((sheet, slacks, with_x)))
+    monkeypatch.setattr(
+        cli,
+        "loop",
+        lambda args, topics, sheet, slacks, with_x: runs.append((sheet, slacks, with_x)),
+    )
     command("--dry-run")
     assert runs == [(None, {}, False)]
     assert "dry-run" in capsys.readouterr().out

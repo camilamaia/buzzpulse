@@ -15,7 +15,17 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, tzinfo
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-__all__ = ["UTC_ZONE", "Zone", "cell_time", "configure", "local_time", "now_iso", "stamp", "with_tz", "zone"]
+__all__ = [
+    "UTC_ZONE",
+    "Zone",
+    "cell_time",
+    "configure",
+    "local_time",
+    "now_iso",
+    "stamp",
+    "with_tz",
+    "zone",
+]
 
 SHOWN = "%Y-%m-%d %H:%M:%S"  # how the spreadsheet shows a time
 

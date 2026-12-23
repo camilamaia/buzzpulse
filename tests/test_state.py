@@ -35,11 +35,16 @@ def test_state_flush_writes_the_whole_table_after_a_change(frozen_now):
     state.set("x_scanned_at/a", "2026-12-22T12:00:00+00:00")
     state.flush()
     assert sheet.calls == [("ensure_rows", "State", 3)]
-    assert sheet.written == [("'State'!A1:C3", [
-        ["Key", "Value", "Updated at (UTC)"],
-        ["x_scanned_at/a", "2026-12-22T12:00:00+00:00", "2026-12-22 12:00:00"],
-        ["x_since_id/a", "124", "2026-12-22 12:00:00"],
-    ])]
+    assert sheet.written == [
+        (
+            "'State'!A1:C3",
+            [
+                ["Key", "Value", "Updated at (UTC)"],
+                ["x_scanned_at/a", "2026-12-22T12:00:00+00:00", "2026-12-22 12:00:00"],
+                ["x_since_id/a", "124", "2026-12-22 12:00:00"],
+            ],
+        )
+    ]
 
 
 def test_state_flush_writes_once_per_change(frozen_now):

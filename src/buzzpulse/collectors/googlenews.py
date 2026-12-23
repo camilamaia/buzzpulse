@@ -30,7 +30,17 @@ from buzzpulse.collectors.rss import fetch_items
 from buzzpulse.collectors.text import one_line
 from buzzpulse.env import env_list
 
-__all__ = ["DEFAULT_EDITIONS", "RSS", "TABLE", "editions", "feed", "fetch", "main", "normalize", "resolve_url"]
+__all__ = [
+    "DEFAULT_EDITIONS",
+    "RSS",
+    "TABLE",
+    "editions",
+    "feed",
+    "fetch",
+    "main",
+    "normalize",
+    "resolve_url",
+]
 
 RSS = "https://news.google.com/rss/search"
 # Google News editions, from GOOGLE_NEWS_EDITIONS: each one indexes different outlets.
@@ -54,7 +64,9 @@ def editions() -> tuple[tuple[str, str, str], ...]:
 
 def feed(query: str, hl: str, gl: str, ceid: str) -> list[ET.Element]:
     """Items of the search RSS for one query in one edition."""
-    return fetch_items(f"{RSS}?{urllib.parse.urlencode({'q': query, 'hl': hl, 'gl': gl, 'ceid': ceid})}")
+    return fetch_items(
+        f"{RSS}?{urllib.parse.urlencode({'q': query, 'hl': hl, 'gl': gl, 'ceid': ceid})}"
+    )
 
 
 def normalize(item: ET.Element, edition: str, pattern: re.Pattern) -> dict:
@@ -80,11 +92,17 @@ def normalize(item: ET.Element, edition: str, pattern: re.Pattern) -> dict:
         "reposts": 0,
         "comments": 0,
         "views": None,
-        "extra": {"edition": edition, "guid": item.findtext("guid"), "topic_in_title": bool(pattern.search(title))},
+        "extra": {
+            "edition": edition,
+            "guid": item.findtext("guid"),
+            "topic_in_title": bool(pattern.search(title)),
+        },
     }
 
 
-def fetch(since: datetime, queries: Sequence[str], relevant: re.Pattern, pattern: re.Pattern) -> list[dict]:
+def fetch(
+    since: datetime, queries: Sequence[str], relevant: re.Pattern, pattern: re.Pattern
+) -> list[dict]:
     """Articles since `since` across all editions, deduplicated, only those whose headline matches `relevant`.
 
     Google also matches loose words, so `relevant` (the topic's headline pattern) decides;
@@ -105,7 +123,9 @@ def fetch(since: datetime, queries: Sequence[str], relevant: re.Pattern, pattern
 
 REDIRECT = re.compile(r"https?://news\.google\.com/rss/articles/([^/?#]+)")
 RESOLVED: dict[str, str] = {}  # redirect link -> direct link, for this process
-BROWSER_UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 Chrome/120 Safari/537.36"}
+BROWSER_UA = {
+    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 Chrome/120 Safari/537.36"
+}
 
 
 def _http(url: str, data: bytes | None = None, headers: dict | None = None) -> str:
@@ -120,27 +140,69 @@ def _from_b64(gn_id: str) -> str | None:
         raw = base64.urlsafe_b64decode(gn_id + "=" * (-len(gn_id) % 4))
     except ValueError:  # binascii.Error is a ValueError
         return None
-    m = re.search(rb"(https?://[!#-~]+)", raw)  # printable ASCII only: the id puts protobuf bytes right after the URL
+    m = re.search(
+        rb"(https?://[!#-~]+)", raw
+    )  # printable ASCII only: the id puts protobuf bytes right after the URL
     return m.group(1).decode() if m else None
 
 
 def _from_batch(gn_id: str) -> str | None:
-    """The same call the Google News page makes to redirect (batchexecute)."""
+    """Make the same call the Google News page makes to redirect (batchexecute)."""
     page = _http(f"https://news.google.com/rss/articles/{gn_id}?oc=5")
     sg = re.search(r'data-n-a-sg="([^"]+)"', page)
     ts = re.search(r'data-n-a-ts="([^"]+)"', page)
     if not (sg and ts):
         return None
-    inner = json.dumps([
-        "garturlreq",
-        [["en-US", "US", ["FINANCE_TOP_INDICES", "WEB_TEST_1_0_0"], None, None, 1, 1, "US:en", None, 180,
-          None, None, None, None, None, 0, None, None, [1608992183, 723341000]],
-         "en-US", "US", 1, [2, 3, 4, 8], 1, 0, "655000234", 0, 0, None, 0],
-        gn_id, int(ts.group(1)), sg.group(1),
-    ])
-    body = urllib.parse.urlencode({"f.req": json.dumps([[["Fbv4je", inner, None, "generic"]]])}).encode()
-    resp = _http("https://news.google.com/_/DotsSplashUi/data/batchexecute", data=body,
-                 headers={"Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"})
+    inner = json.dumps(
+        [
+            "garturlreq",
+            [
+                [
+                    "en-US",
+                    "US",
+                    ["FINANCE_TOP_INDICES", "WEB_TEST_1_0_0"],
+                    None,
+                    None,
+                    1,
+                    1,
+                    "US:en",
+                    None,
+                    180,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    0,
+                    None,
+                    None,
+                    [1608992183, 723341000],
+                ],
+                "en-US",
+                "US",
+                1,
+                [2, 3, 4, 8],
+                1,
+                0,
+                "655000234",
+                0,
+                0,
+                None,
+                0,
+            ],
+            gn_id,
+            int(ts.group(1)),
+            sg.group(1),
+        ]
+    )
+    body = urllib.parse.urlencode(
+        {"f.req": json.dumps([[["Fbv4je", inner, None, "generic"]]])}
+    ).encode()
+    resp = _http(
+        "https://news.google.com/_/DotsSplashUi/data/batchexecute",
+        data=body,
+        headers={"Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"},
+    )
     m = re.search(r'garturlres\\?",\\?"(https?://[^"\\]+)', resp)
     return m.group(1) if m else None
 
@@ -156,7 +218,10 @@ def resolve_url(url: str) -> str:
         if not direct:
             try:
                 direct = _from_batch(gn_id)
-            except (OSError, ValueError) as e:  # network (HTTPError, URLError, timeout) or unexpected response
+            except (
+                OSError,
+                ValueError,
+            ) as e:  # network (HTTPError, URLError, timeout) or unexpected response
                 print(f"google news: could not resolve {gn_id[:24]}…: {e}", file=sys.stderr)
         RESOLVED[url] = direct or url  # unresolved keeps the redirect; retried next time
         if not direct:
@@ -167,14 +232,24 @@ def resolve_url(url: str) -> str:
 TABLE = cli.Table(
     noun="articles",
     columns=("Outlet", "Domain", "Date", "Title", "Link"),
-    cells=lambda m: (m["author"], m["handle"], m["posted_at"][:10], one_line(m["text"], 100), m["url"]),
+    cells=lambda m: (
+        m["author"],
+        m["handle"],
+        m["posted_at"][:10],
+        one_line(m["text"], 100),
+        m["url"],
+    ),
     sort_key=lambda m: m["posted_at"],
 )
 
 
 def main() -> None:
     """Command line: print the table and, with --json, write the records."""
-    cli.run(__doc__, lambda topic, since, _args: fetch(since, topic.news, topic.headline, topic.pattern), TABLE)
+    cli.run(
+        __doc__,
+        lambda topic, since, _args: fetch(since, topic.news, topic.headline, topic.pattern),
+        TABLE,
+    )
 
 
 if __name__ == "__main__":

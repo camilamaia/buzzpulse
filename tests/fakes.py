@@ -16,14 +16,21 @@ class FakeSheet:
     `decorated` is what decorations() answers for a tab: the banded range ids and the number of conditional formats.
     """
 
-    def __init__(self, tabs: tuple[str, ...] = (), rows: list[list] | None = None, separators: tuple[str, str] = (",", ".")) -> None:
+    def __init__(
+        self,
+        tabs: tuple[str, ...] = (),
+        rows: list[list] | None = None,
+        separators: tuple[str, str] = (",", "."),
+    ) -> None:
         self._tabs = {title: {"id": n, "rows": 1000} for n, title in enumerate(tabs)}
         self.separators = separators  # what formula_separators() answers: en_US by default
         self.rows = rows or []
         self.written: list[tuple[str, list[list]]] = []
         self.formulas: list[tuple[str, list[list]]] = []
         self.calls: list[tuple] = []
-        self.decorated: dict[str, tuple[list[int], int]] = {}  # what decorations() answers per tab: banded range ids, rule count
+        self.decorated: dict[
+            str, tuple[list[int], int]
+        ] = {}  # what decorations() answers per tab: banded range ids, rule count
 
     def tabs(self) -> dict[str, dict]:
         return self._tabs

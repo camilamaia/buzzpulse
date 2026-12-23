@@ -10,7 +10,16 @@ from unittest.mock import Mock
 
 import pytest
 
-from buzzpulse.collectors import bingnews, bluesky, cli, discourse, googlenews, hackernews, mastodon, rss
+from buzzpulse.collectors import (
+    bingnews,
+    bluesky,
+    cli,
+    discourse,
+    googlenews,
+    hackernews,
+    mastodon,
+    rss,
+)
 from buzzpulse.collectors.rss import MAX_FEED_BYTES, fetch_items, parse_xml
 from buzzpulse.collectors.text import one_line, strip_html
 from buzzpulse.errors import FetchError
@@ -21,7 +30,11 @@ FEED = b"<rss><channel><item><title>a</title></item><item><title>b</title></item
 @pytest.mark.parametrize(
     ("doc", "message"),
     [
-        pytest.param(b'<?xml version="1.0"?><!DOCTYPE lolz [<!ENTITY lol "lol">]><rss>&lol;</rss>', "refused", id="doctype-and-entities"),
+        pytest.param(
+            b'<?xml version="1.0"?><!DOCTYPE lolz [<!ENTITY lol "lol">]><rss>&lol;</rss>',
+            "refused",
+            id="doctype-and-entities",
+        ),
         pytest.param(b"<rss><channel></rss>", "invalid XML", id="malformed"),
     ],
 )
@@ -49,7 +62,9 @@ def test_fetch_items_reads_the_feed_with_the_size_cap(urlopen):
 
 
 def test_fetch_items_turns_an_http_error_into_a_fetch_error(urlopen):
-    urlopen.side_effect = urllib.error.HTTPError("https://feeds.example/x", 503, "nope", {}, io.BytesIO(b"busy"))  # type: ignore[arg-type]
+    urlopen.side_effect = urllib.error.HTTPError(
+        "https://feeds.example/x", 503, "nope", {}, io.BytesIO(b"busy")
+    )  # type: ignore[arg-type]
     with pytest.raises(FetchError, match=r"HTTP 503 at https://feeds.example/x: b'busy'"):
         fetch_items("https://feeds.example/x")
 
@@ -86,7 +101,9 @@ def test_strip_html(html, sep, text):
         pytest.param(discourse, lambda t: (t.discourse, t.pattern, []), id="discourse"),
     ],
 )
-def test_each_collectors_command_fetches_with_the_topics_terms(monkeypatch, topic, module, arguments):
+def test_each_collectors_command_fetches_with_the_topics_terms(
+    monkeypatch, topic, module, arguments
+):
     """main() hands cli.run a fetch bound to the topic's own terms and patterns, and the module's table."""
     runs = Mock()
     monkeypatch.setattr(cli, "run", runs)

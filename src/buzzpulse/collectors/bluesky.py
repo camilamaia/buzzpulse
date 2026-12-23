@@ -22,7 +22,18 @@ from buzzpulse.collectors.http import get_json
 from buzzpulse.collectors.text import one_line
 from buzzpulse.errors import FetchError
 
-__all__ = ["API", "EMBED_KEYS", "TABLE", "embed_text", "fetch", "followers_by_did", "get", "main", "normalize", "search"]
+__all__ = [
+    "API",
+    "EMBED_KEYS",
+    "TABLE",
+    "embed_text",
+    "fetch",
+    "followers_by_did",
+    "get",
+    "main",
+    "normalize",
+    "search",
+]
 
 API = "https://api.bsky.app/xrpc"
 # searchPosts takes one query at a time; one per term, deduplicated by uri. The terms
@@ -54,7 +65,10 @@ def search(since: datetime, **filters) -> list[dict]:
             # The public search refuses to page some queries (HTTP 403 "forbidden by
             # administrative rules"). Keep the newest posts: a run every few minutes
             # never needs more than the first page.
-            print(f"bluesky {filters.get('q')}: kept the newest {len(posts)}, next page refused: {str(e)[:80]}", file=sys.stderr)
+            print(
+                f"bluesky {filters.get('q')}: kept the newest {len(posts)}, next page refused: {str(e)[:80]}",
+                file=sys.stderr,
+            )
             return posts
         posts.extend(page.get("posts", []))
         cursor = page.get("cursor")
@@ -73,7 +87,7 @@ def followers_by_did(dids: Sequence[str]) -> dict[str, int]:
 
 
 def embed_text(record: dict) -> str:
-    """What the post carries besides its text: link URLs, the link card's title and description, the images' alt texts.
+    """Return what the post carries besides its text: link URLs, the link card's title and description, the images' alt texts.
 
     The search matches on these too, so a post can come back without naming the topic
     in its text; the topic's exclude pattern (topics.py) is checked on them as well.
@@ -139,15 +153,27 @@ def fetch(since: datetime, queries: Sequence[str], domain: str | None = None) ->
 TABLE = cli.Table(
     noun="posts",
     columns=("Author", "Followers", "Likes", "Reposts", "Replies", "Date", "Text", "Link"),
-    cells=lambda m: (m["handle"], m["author_followers"], m["likes"], m["reposts"], m["comments"], m["posted_at"][:10],
-                     one_line(m["text"], 90), m["url"]),
+    cells=lambda m: (
+        m["handle"],
+        m["author_followers"],
+        m["likes"],
+        m["reposts"],
+        m["comments"],
+        m["posted_at"][:10],
+        one_line(m["text"], 90),
+        m["url"],
+    ),
     sort_key=lambda m: (m["author_followers"], m["likes"]),
 )
 
 
 def main() -> None:
     """Command line: print the table and, with --json, write the records."""
-    cli.run(__doc__, lambda topic, since, _args: fetch(since, topic.bluesky, topic.bluesky_domain), TABLE)
+    cli.run(
+        __doc__,
+        lambda topic, since, _args: fetch(since, topic.bluesky, topic.bluesky_domain),
+        TABLE,
+    )
 
 
 if __name__ == "__main__":

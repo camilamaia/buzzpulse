@@ -37,7 +37,15 @@ from buzzpulse.errors import BuzzpulseError, ConfigError, FetchError, SheetsErro
 from buzzpulse.topics import Topic, load_topics
 
 __all__ = [
-    "BuzzpulseError", "ConfigError", "FetchError", "SheetsError", "SlackError", "Topic", "__version__", "load_dotenv", "load_topics",
+    "BuzzpulseError",
+    "ConfigError",
+    "FetchError",
+    "SheetsError",
+    "SlackError",
+    "Topic",
+    "__version__",
+    "load_dotenv",
+    "load_topics",
 ]
 
 try:
