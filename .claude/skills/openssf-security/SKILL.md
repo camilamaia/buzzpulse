@@ -93,7 +93,7 @@ owner on 2026-12-22.
 Also, as in the existing workflows: a comment at the top of the file saying what the
 workflow does and what it reads, `timeout-minutes` on every job, secrets passed through
 `env` and never interpolated into `run:` scripts, and a `concurrency` group when two
-runs must not overlap. Models to copy: `monitor.yml` and `scorecard.yml`.
+runs must not overlap. Models to copy: `mentions.yml` and `scorecard.yml`.
 
 ## When reviewing
 

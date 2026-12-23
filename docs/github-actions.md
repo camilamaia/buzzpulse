@@ -1,7 +1,8 @@
 # Running on GitHub Actions
 
-`.github/workflows/monitor.yml` runs `buzzpulse --once` every 10 minutes. It needs
-two repository secrets (*Settings > Secrets and variables > Actions*):
+`.github/workflows/mentions.yml` runs `buzzpulse --once` every 15 minutes, at 7, 22, 37 and
+52 past the hour, off the top of the hour when GitHub Actions is busiest. It needs
+three repository secrets (*Settings > Secrets and variables > Actions*):
 
 | Secret | Contents |
 | --- | --- |
@@ -18,11 +19,13 @@ checkout does not keep it, and the two actions are pinned to commit hashes, whic
 
 ## What to expect
 
-- A scheduled run can start minutes late when GitHub is busy.
+- A scheduled run can start minutes late when GitHub is busy, and a schedule in a
+  repository created days ago may take a while to fire at all; `workflow_dispatch` is
+  the way to run it meanwhile.
 - A repository with no commits for 60 days has its schedules disabled until someone
   touches it.
 - In a public repository the workflow's output is public: it shows the topic names and
   the counts, never the mentions or the credentials.
-- A private repository spends about 2 minutes of Actions time per run, around 8600
+- A private repository spends about 2 minutes of Actions time per run, around 5800
   minutes a month at this cadence against the 2000 free ones, so a longer interval or
   a public repository (unlimited minutes) is the usual choice.
