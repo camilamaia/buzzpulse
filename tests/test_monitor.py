@@ -175,9 +175,26 @@ def test_run_once_runs_every_topic_with_its_sender_then_logs_and_writes_the_note
     run_once(load_topics(), sheet, {"b": "sender b"}, days=7, with_x=True, dry_run=False, slack_since=None)
     ran, logged, noted = steps
     since = frozen_now - timedelta(days=7)
-    assert ran == [("a", None, True, since, "a"), ("b", "sender b", True, since, "b")]
+    assert ran == [("a", None, True, since, None), ("b", "sender b", True, since, None)]  # separate channels: no label
     assert logged == ["a", "b"]
     assert noted == [["a", "b"]]
+
+
+@pytest.mark.parametrize(
+    ("destinations", "dry_run", "labels"),
+    [
+        pytest.param(("https://hooks.slack.com/x", "https://hooks.slack.com/x"), False, ("a", "b"), id="one-webhook-for-both-labels"),
+        pytest.param(("https://hooks.slack.com/x", "https://hooks.slack.com/y"), False, (None, None), id="one-webhook-each-does-not"),
+        pytest.param(("https://hooks.slack.com/x", "https://hooks.slack.com/y"), True, ("a", "b"), id="a-dry-run-labels-to-tell-them-apart"),
+    ],
+)
+def test_run_once_labels_the_messages_only_when_topics_share_a_channel(monkeypatch, sheet, steps, destinations, dry_run, labels):
+    monkeypatch.setenv("TOPICS", "a,b")
+    for name, webhook in zip(("A", "B"), destinations, strict=True):
+        monkeypatch.setenv(f"TOPIC_{name}_TERMS", name.lower())
+        monkeypatch.setenv(f"TOPIC_{name}_SLACK_WEBHOOK_URL", webhook)
+    run_once(load_topics(), sheet, {}, days=7, with_x=False, dry_run=dry_run, slack_since=None)
+    assert tuple(label for _, _, _, _, label in steps[0]) == labels
 
 
 def test_run_once_with_one_topic_labels_nothing(topic, sheet, steps, frozen_now):

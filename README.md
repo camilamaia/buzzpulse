@@ -287,8 +287,10 @@ coverage badge above comes from.
 In Slack, accounts with 1000 followers or more get a standalone message (so they can
 have a thread); the rest goes grouped into one message per run. Everything is sent,
 except what the topic's exclude pattern drops; the threshold only changes the grouping.
-With several topics every message starts with the topic's name (`globex: 5 new
-mentions`), since topics may share a channel.
+When two topics share a channel every message starts with the topic's name (`globex:
+5 new mentions`). Through a Workflow Builder webhook, which renders no bold, an emoji
+per source opens each mention (🐦 X, 🦋 Bluesky, 📰 news, 🟠 Hacker News, 🐘 Mastodon,
+💬 Discourse) and 📣 marks the accounts with 1000 followers or more.
 
 ## Configuration
 
@@ -306,7 +308,7 @@ usually) and fill in what you will use. The `.env` is in
 | `DISCOURSE_FORUMS` | Discourse forums searched (hosts). Empty: the collector stays off. |
 | `X_BEARER_TOKEN` | X API. Without it the X collector stays off. |
 | `X_START_TIME` | Where the first X scan starts (ISO 8601 UTC, within the last 7 days); with several topics, the default for those without their own. Unset: the previous scan, else 10 minutes before now. |
-| `SLACK_WEBHOOK_URL` | Incoming webhook of the app, or a Workflow Builder webhook with a `text` variable (`hooks.slack.com/triggers/...`). The workflow shows the text literally, so those messages go as plain text with the post's URL on its own line, which Slack links. |
+| `SLACK_WEBHOOK_URL` | Incoming webhook of the app, or a Workflow Builder webhook with a `text` variable (`hooks.slack.com/triggers/...`). The workflow shows the text literally, so those messages go as plain text with the post's URL on its own line, which Slack links. The monitor also sends `header` (the first line) and `body` (the rest): a workflow that declares them can put the header in bold in its message template. |
 | `SLACK_USER_TOKEN` or `SLACK_BOT_TOKEN` + `SLACK_CHANNEL_ID` | Alternative to the webhook: `chat.postMessage`. A user token posts as you. With several topics, shared by them unless a topic sets its own. |
 | `SLACK_CHANNEL_NAME` | The channel's name, for the readers' note in the spreadsheet. |
 | `SPREADSHEET_ID` | The id in the spreadsheet's URL (`docs.google.com/spreadsheets/d/<id>/edit`). |

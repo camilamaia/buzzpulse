@@ -6,8 +6,9 @@ monitor) get a standalone message, so they can have a thread; the rest goes grou
 into one message per run. Google News redirect links are replaced by the article's
 direct link when the record is normalized. Two formats: mrkdwn, for the incoming
 webhook and the API, and plain text, for Workflow Builder webhooks, which show the
-text literally. With several topics every message starts with the topic's name
-(`label`), since topics may share a channel.
+text literally: there an emoji per source opens each mention and a megaphone marks
+the accounts with `highlight` followers or more, since there is no bold. When two
+topics share a channel every message starts with the topic's name (`label`).
 """
 
 from __future__ import annotations
@@ -19,8 +20,9 @@ from datetime import UTC, datetime
 from buzzpulse.collectors.googlenews import resolve_url
 
 __all__ = [
-    "DIGEST_SIZE", "EXCERPT", "EXCERPT_DIGEST", "FORMATS", "MAX_CHARS", "SOURCE_BY_HOST", "SOURCE_LABELS", "TRIGGER_WEBHOOK",
-    "Formatter", "build_messages", "format_for", "normalize", "num", "safe_url", "source_of",
+    "DIGEST_SIZE", "EXCERPT", "EXCERPT_DIGEST", "FORMATS", "HIGHLIGHT_EMOJI", "MAX_CHARS", "SOURCE_BY_HOST", "SOURCE_EMOJI",
+    "SOURCE_LABELS", "TRIGGER_WEBHOOK",
+    "Formatter", "build_messages", "format_for", "highlighted", "normalize", "num", "safe_url", "source_of",
 ]
 
 DIGEST_SIZE = 15  # items per grouped message, at most
@@ -49,6 +51,18 @@ SOURCE_BY_HOST = {
     "linkedin.com": "LinkedIn",
     "lowendtalk.com": "LowEndTalk",
 }
+SOURCE_EMOJI = {  # plain text has no bold: the emoji is what the eye catches first
+    "X": "🐦",
+    "Bluesky": "🦋",
+    "Outlet": "📰",
+    "Hacker News": "🟠",
+    "Mastodon": "🐘",
+    "Discourse": "💬",
+    "LinkedIn": "💼",
+    "Telegram": "✈️",
+}
+OTHER_EMOJI = "📌"  # a source not in SOURCE_EMOJI
+HIGHLIGHT_EMOJI = "📣"  # an account with `highlight` followers or more, in plain text
 
 
 def format_for(webhook: str | None) -> str:
@@ -114,6 +128,11 @@ def num(n: object) -> str:
     return str(n)
 
 
+def highlighted(it: dict, highlight: int) -> bool:
+    """Whether the author has `highlight` followers or more."""
+    return int(it["followers"] or 0) >= highlight
+
+
 class Formatter:
     """The pieces of a message in one format: mrkdwn, or plain text for the webhooks that show the text literally."""
 
@@ -168,8 +187,24 @@ class Formatter:
         name = f" ({self.esc(it['author'])})" if it["author"] and it["handle"] and it["author"] != it["handle"].lstrip("@") else ""
         return f"{self.link(it['url'], label)}{name}"
 
+    def plain_head(self, it: dict, highlight: int, label: str | None, source_name: bool) -> str:
+        """First line of a mention in plain text: the megaphone for a big account, the source's emoji, its name when asked, the author."""
+        head = SOURCE_EMOJI.get(it["source"], OTHER_EMOJI)
+        if highlighted(it, highlight):
+            head = HIGHLIGHT_EMOJI + head
+        if source_name and it["source"] != "Outlet":  # for news the author is the outlet already
+            head += f" {it['source']} ·"
+        head += f" {self.who(it)}"
+        return f"{label} · {head}" if label else head
+
     def single(self, it: dict, highlight: int, label: str | None = None) -> str:
         """Standalone message for one mention, after the topic's `label` when given."""
+        if self.plain:
+            lines = [self.plain_head(it, highlight, label, source_name=True)]
+            if m := self.metrics(it, highlight):
+                lines.append(m)
+            lines += ["", self.excerpt(it["text"], EXCERPT), safe_url(it["url"])]
+            return "\n".join(lines)
         head = f"{self.bold(it['source'])} · {self.who(it)}"
         if label:
             head = f"{self.bold(label)} · {head}"
@@ -187,6 +222,13 @@ class Formatter:
             title = f"{label}: {title}"
         if part and part[1] > 1:
             title += f", part {part[0]}/{part[1]}"
+        if self.plain:
+            lines = [f"{title} · {when} UTC", ""]
+            for it in items:
+                m = self.metrics(it, highlight)
+                lines.append("• " + self.plain_head(it, highlight, None, source_name=False) + (f" · {m}" if m else "")
+                             + f"\n   {self.excerpt(it['text'], EXCERPT_DIGEST)}\n   {safe_url(it['url'])}")
+            return "\n".join(lines)
         lines = [f"{self.bold(title)} ({when} UTC)"]
         for it in items:
             m = self.metrics(it, highlight)
