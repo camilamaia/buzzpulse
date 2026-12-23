@@ -1,7 +1,9 @@
 # buzzpulse
 
 [![Tests](https://github.com/camilamaia/buzzpulse/actions/workflows/tests.yml/badge.svg)](https://github.com/camilamaia/buzzpulse/actions/workflows/tests.yml)
+[![Lint](https://github.com/camilamaia/buzzpulse/actions/workflows/lint.yml/badge.svg)](https://github.com/camilamaia/buzzpulse/actions/workflows/lint.yml)
 [![Coverage](https://codecov.io/gh/camilamaia/buzzpulse/branch/main/graph/badge.svg)](https://codecov.io/gh/camilamaia/buzzpulse)
+[![Bandit](https://github.com/camilamaia/buzzpulse/actions/workflows/bandit.yml/badge.svg)](https://github.com/camilamaia/buzzpulse/actions/workflows/bandit.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/camilamaia/buzzpulse/badge)](https://scorecard.dev/viewer/?uri=github.com/camilamaia/buzzpulse)
 
 Monitor of mentions of a topic across social networks, forums and the press. A topic is
@@ -81,8 +83,8 @@ uv run buzzpulse             # keep running, every 5 minutes
 - [The spreadsheet](docs/spreadsheet.md): the service account setup, the tabs, the
   rules for editing them by hand.
 - [GitHub Actions](docs/github-actions.md): the scheduled workflow and its secrets.
-- [Development](docs/development.md): the tests, the style check and the layout of
-  the package.
+- [Development](docs/development.md): the tests, the lint and format checks and the
+  layout of the package.
 - [Security](docs/security.md): how the code applies the OpenSSF guides.
 
 The index of the folder is [docs/README.md](docs/README.md). To change the code, start

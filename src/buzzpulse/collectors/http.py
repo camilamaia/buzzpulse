@@ -22,7 +22,9 @@ def request(url: str, headers: dict[str, str] | None = None) -> urllib.request.R
     return urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **(headers or {})})
 
 
-def get_json(url: str, headers: dict[str, str] | None = None, attempts: int = 1, wait: float = 5.0) -> Any:
+def get_json(
+    url: str, headers: dict[str, str] | None = None, attempts: int = 1, wait: float = 5.0
+) -> Any:
     """GET `url` and return its JSON. A 429 is retried up to `attempts` times, `wait` seconds apart; any other failure is a FetchError."""
     for attempt in range(attempts):
         try:

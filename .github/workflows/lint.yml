@@ -1,0 +1,36 @@
+# The style checks on every push to main and every pull request: ruff check with the
+# rules of pyproject.toml, then ruff format --check, on the package and the tests, with
+# the ruff that uv.lock pins. The job reads nothing but the repository and gets only read
+# access to it. The actions are pinned to commits (Dependabot proposes the updates).
+name: Lint
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+      - name: Check the lint rules
+        run: uv run --locked --only-group lint ruff check --output-format github
+      - name: Check the format
+        run: uv run --locked --only-group lint ruff format --check --diff

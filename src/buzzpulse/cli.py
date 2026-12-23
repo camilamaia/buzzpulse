@@ -51,18 +51,36 @@ __all__ = ["build_parser", "main", "parse_since", "run"]
 
 def build_parser() -> argparse.ArgumentParser:
     """Build the command's argument parser."""
-    ap = argparse.ArgumentParser(prog="buzzpulse", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        prog="buzzpulse", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--once", action="store_true", help="one run and exit")
-    ap.add_argument("--dry-run", action="store_true", help="write and send nothing; show the new rows and the messages")
+    ap.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="write and send nothing; show the new rows and the messages",
+    )
     ap.add_argument("--interval", type=int, default=300, help="seconds between runs (default 300)")
     ap.add_argument("--days", type=int, default=7, help="search window in days (default 7)")
-    ap.add_argument("--x-interval", type=int, default=600, help="seconds between X queries (default 600)")
-    ap.add_argument("--slack-since", help="mark as skipped, instead of sending, the posts earlier than this time in TIMEZONE (e.g. 2026-12-08T12:00)")
+    ap.add_argument(
+        "--x-interval", type=int, default=600, help="seconds between X queries (default 600)"
+    )
+    ap.add_argument(
+        "--slack-since",
+        help="mark as skipped, instead of sending, the posts earlier than this time in TIMEZONE (e.g. 2026-12-08T12:00)",
+    )
     ap.add_argument("--no-x", action="store_true", help="do not query the X API")
     ap.add_argument("--no-slack", action="store_true", help="do not post to Slack")
-    ap.add_argument("--mark-slack-sent", action="store_true", help="mark every row still to send as skipped, without sending, and exit")
-    ap.add_argument("--style-tabs", action="store_true",
-                    help="give the monitor's tabs their look again (header, widths, banding, formats), rewrite the overview, and exit")
+    ap.add_argument(
+        "--mark-slack-sent",
+        action="store_true",
+        help="mark every row still to send as skipped, without sending, and exit",
+    )
+    ap.add_argument(
+        "--style-tabs",
+        action="store_true",
+        help="give the monitor's tabs their look again (header, widths, banding, formats), rewrite the overview, and exit",
+    )
     return ap
 
 
@@ -86,8 +104,10 @@ def configure(dry_run: bool) -> tuple[tuple[Topic, ...], Sheets | None]:
         sys.exit(f"configuration: {e}")
     clock.configure(Zone.from_env())
     if sheet is None and not dry_run:
-        sys.exit("configuration: set SPREADSHEET_ID and GOOGLE_SERVICE_ACCOUNT_FILE or GOOGLE_SERVICE_ACCOUNT_JSON "
-                 "(see .env.example); --dry-run runs without them")
+        sys.exit(
+            "configuration: set SPREADSHEET_ID and GOOGLE_SERVICE_ACCOUNT_FILE or GOOGLE_SERVICE_ACCOUNT_JSON "
+            "(see .env.example); --dry-run runs without them"
+        )
     return topics, sheet
 
 
@@ -104,20 +124,35 @@ def senders(topics: tuple[Topic, ...]) -> dict[str, Slack]:
     return slacks
 
 
-def announce(args: argparse.Namespace, sheet: Sheets | None, slacks: dict[str, Slack], with_x: bool) -> None:
+def announce(
+    args: argparse.Namespace, sheet: Sheets | None, slacks: dict[str, Slack], with_x: bool
+) -> None:
     """Say which steps are on, and how often the loop runs."""
 
     def on(v: object) -> str:
         return "on" if v else "off"
 
-    slack_on = ", ".join(sorted(slacks)) if slacks else ("on" if args.dry_run and not args.no_slack else "off")
-    print(f"X {on(with_x)} · spreadsheet {on(sheet)} · slack {slack_on}" + (" · dry-run" if args.dry_run else "")
-          + ("" if args.once or args.dry_run else f" · every {args.interval}s"))
+    slack_on = (
+        ", ".join(sorted(slacks))
+        if slacks
+        else ("on" if args.dry_run and not args.no_slack else "off")
+    )
+    print(
+        f"X {on(with_x)} · spreadsheet {on(sheet)} · slack {slack_on}"
+        + (" · dry-run" if args.dry_run else "")
+        + ("" if args.once or args.dry_run else f" · every {args.interval}s")
+    )
     if not args.dry_run and not slacks:
         print("warning: Slack is off, only the spreadsheet will be updated", file=sys.stderr)
 
 
-def loop(args: argparse.Namespace, topics: tuple[Topic, ...], sheet: Sheets | None, slacks: dict[str, Slack], with_x: bool) -> None:
+def loop(
+    args: argparse.Namespace,
+    topics: tuple[Topic, ...],
+    sheet: Sheets | None,
+    slacks: dict[str, Slack],
+    with_x: bool,
+) -> None:
     """Run once, or every --interval seconds, querying X every --x-interval seconds at most. A failing run does not end the loop."""
     slack_since = parse_since(args.slack_since)
     last_x = 0.0
@@ -147,7 +182,9 @@ def main() -> None:
         print("styled: " + ", ".join(style_tabs(sheet, topics)))  # type: ignore[arg-type]
         write_notes(sheet, topics)  # type: ignore[arg-type]
         return
-    with_x = bool(os.environ.get("X_BEARER_TOKEN")) and not args.no_x and not args.dry_run  # dry-run never touches X, which is paid
+    with_x = (
+        bool(os.environ.get("X_BEARER_TOKEN")) and not args.no_x and not args.dry_run
+    )  # dry-run never touches X, which is paid
     slacks = senders(topics) if not args.dry_run and not args.no_slack else {}
     announce(args, sheet, slacks, with_x)
     loop(args, topics, sheet, slacks, with_x)

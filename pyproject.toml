@@ -21,6 +21,12 @@ dev = [
     "pytest>=8",
     "pytest-cov>=6",
 ]
+security = [
+    "bandit[sarif,toml]>=1.9",
+]
+lint = [
+    "ruff>=0.17",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -35,6 +41,27 @@ fail_under = 95 # what is left is the last raise after a retry loop and the like
 show_missing = true
 skip_covered = true
 exclude_also = ["if __name__ == .__main__.:"]
+
+[tool.bandit]
+# bandit -c pyproject.toml -r src, locally and in the Bandit workflow. Three checks are off
+# because what they ask for is already done: B310 audits every urlopen for its scheme,
+# and the package only opens https URLs it builds itself or reads from its own
+# configuration; B405 and B314 ask for defusedxml, and rss.parse_xml refuses DOCTYPE and
+# entity declarations before xml.etree sees the feed (see the Security section of the
+# README). Any other finding fails the workflow.
+skips = ["B310", "B314", "B405"]
+
+[tool.ruff]
+line-length = 100
+extend-exclude = [".claude"] # the skills quote code as it is
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "N", "B", "D", "UP", "BLE", "S"]
+# S310 and S314 are B310 and B314 above, off for the same reasons.
+ignore = ["D203", "D213", "E501", "S310", "S314"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "D1"] # assert is how pytest checks; a test says what it checks in its name
 
 [build-system]
 requires = ["uv_build>=0.12.3,<0.13.0"]

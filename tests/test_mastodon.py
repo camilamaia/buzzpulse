@@ -9,17 +9,43 @@ from unittest.mock import Mock
 import pytest
 
 from buzzpulse.collectors import mastodon
-from buzzpulse.collectors.mastodon import fetch, get, instances, normalize, status_text, tag_timeline
+from buzzpulse.collectors.mastodon import (
+    fetch,
+    get,
+    instances,
+    normalize,
+    status_text,
+    tag_timeline,
+)
 from buzzpulse.errors import FetchError
 
 SINCE = datetime(2026, 12, 15, tzinfo=UTC)
 
 
-def status(n: int, created: str = "2026-12-22T10:00:00.000Z", content: str = "<p>acme</p>", tags: tuple[str, ...] = ("acme",), **over: object) -> dict:
+def status(
+    n: int,
+    created: str = "2026-12-22T10:00:00.000Z",
+    content: str = "<p>acme</p>",
+    tags: tuple[str, ...] = ("acme",),
+    **over: object,
+) -> dict:
     s = {
-        "id": str(n), "url": f"https://fosstodon.org/@ann/{n}", "content": content, "created_at": created,
-        "account": {"acct": "ann", "url": "https://fosstodon.org/@ann", "username": "ann", "display_name": "", "followers_count": 7},
-        "favourites_count": 1, "reblogs_count": 2, "replies_count": 3, "tags": [{"name": t} for t in tags], "language": "en",
+        "id": str(n),
+        "url": f"https://fosstodon.org/@ann/{n}",
+        "content": content,
+        "created_at": created,
+        "account": {
+            "acct": "ann",
+            "url": "https://fosstodon.org/@ann",
+            "username": "ann",
+            "display_name": "",
+            "followers_count": 7,
+        },
+        "favourites_count": 1,
+        "reblogs_count": 2,
+        "replies_count": 3,
+        "tags": [{"name": t} for t in tags],
+        "language": "en",
     }
     s.update(over)
     return s
@@ -81,16 +107,24 @@ def test_normalize_keeps_a_federated_handle_and_the_display_name():
     s = status(1, in_reply_to_id="0")
     s["account"].update(acct="bob@mastodon.social", display_name="Bob")
     m = normalize(s)
-    assert (m["handle"], m["author"], m["extra"]["is_reply"]) == ("@bob@mastodon.social", "Bob", True)
+    assert (m["handle"], m["author"], m["extra"]["is_reply"]) == (
+        "@bob@mastodon.social",
+        "Bob",
+        True,
+    )
 
 
 def test_fetch_keeps_a_post_naming_the_topic_or_carrying_a_tag_once_per_url(monkeypatch):
     monkeypatch.setenv("MASTODON_INSTANCES", "a.example, b.example")
-    monkeypatch.setattr(mastodon, "tag_timeline", lambda instance, tag, since: [
-        status(1, content="<p>about acme</p>", tags=()),
-        status(2, content="<p>nothing</p>", tags=("acme",)),
-        status(3, content="<p>nothing</p>", tags=("other",)),
-    ])
+    monkeypatch.setattr(
+        mastodon,
+        "tag_timeline",
+        lambda instance, tag, since: [
+            status(1, content="<p>about acme</p>", tags=()),
+            status(2, content="<p>nothing</p>", tags=("acme",)),
+            status(3, content="<p>nothing</p>", tags=("other",)),
+        ],
+    )
     mentions = fetch(SINCE, ["acme"], re.compile("acme"))
     assert [m["url"][-1] for m in mentions] == ["1", "2"]
 
@@ -100,4 +134,9 @@ def test_fetch_asks_every_instance_for_every_tag(monkeypatch):
     timelines = Mock(return_value=[])
     monkeypatch.setattr(mastodon, "tag_timeline", timelines)
     assert fetch(SINCE, ["acme", "acmeio"], re.compile("acme")) == []
-    assert [call.args[:2] for call in timelines.call_args_list] == [("a.example", "acme"), ("a.example", "acmeio"), ("b.example", "acme"), ("b.example", "acmeio")]
+    assert [call.args[:2] for call in timelines.call_args_list] == [
+        ("a.example", "acme"),
+        ("a.example", "acmeio"),
+        ("b.example", "acme"),
+        ("b.example", "acmeio"),
+    ]

@@ -28,19 +28,23 @@ from buzzpulse.topics import cli_topic
 __all__ = ["API", "RECENT", "cmd_count", "get", "main", "scan", "token", "utc_iso"]
 
 API = "https://api.x.com/2"
-RECENT = timedelta(days=7) - timedelta(minutes=5)  # the recent search and counts reach back 7 days at most
+RECENT = timedelta(days=7) - timedelta(
+    minutes=5
+)  # the recent search and counts reach back 7 days at most
 
 
 def token() -> str:
     """App bearer token, from the environment (the monitor and the command lines load the .env)."""
     t = os.environ.get("X_BEARER_TOKEN")
     if not t:
-        raise FetchError("set X_BEARER_TOKEN (Keys and tokens of the app, in the X developer console)")
+        raise FetchError(
+            "set X_BEARER_TOKEN (Keys and tokens of the app, in the X developer console)"
+        )
     return t
 
 
 def get(path: str, params: dict) -> dict:
-    """Authenticated GET on the v2 API; waits out the rate limit and retries on 5xx."""
+    """GET `path` on the v2 API, authenticated; wait out the rate limit and retry on 5xx."""
     url = f"{API}{path}?{urllib.parse.urlencode(params)}"
     req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token()}"})
     for attempt in range(3):
@@ -66,7 +70,9 @@ def utc_iso(dt: datetime) -> str:
     return dt.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def scan(query: str, since_id: str | None, start_time: str | None = None) -> tuple[list[dict], str | None]:
+def scan(
+    query: str, since_id: str | None, start_time: str | None = None
+) -> tuple[list[dict], str | None]:
     """One scan of `query`: page until exhausted and return (new posts, newest id).
 
     With a since_id it continues from there; without one it starts at `start_time`
@@ -130,7 +136,9 @@ def scan(query: str, since_id: str | None, start_time: str | None = None) -> tup
 def cmd_count(args: argparse.Namespace) -> None:
     """How many posts the topic's query has per day since its X start time (default: the last 7 days), and the cost estimate."""
     start = args.topic.x_start or utc_iso(datetime.now(UTC) - RECENT)
-    data = get("/tweets/counts/recent", {"query": args.topic.x, "granularity": "day", "start_time": start})
+    data = get(
+        "/tweets/counts/recent", {"query": args.topic.x, "granularity": "day", "start_time": start}
+    )
     total = 0
     for row in data.get("data", []):
         print(f"{row['start'][:10]}  {row['tweet_count']:>6}")
@@ -140,7 +148,9 @@ def cmd_count(args: argparse.Namespace) -> None:
 
 def main() -> None:
     """Command line: count, for one topic of TOPICS."""
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--topic", help="whose query and files (default: the first topic of TOPICS)")
     ap.add_argument("cmd", choices=["count"])
     args = ap.parse_args()
