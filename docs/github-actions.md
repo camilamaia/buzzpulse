@@ -7,8 +7,9 @@ two repository secrets (*Settings > Secrets and variables > Actions*):
 | --- | --- |
 | `MONITOR_ENV` | Your whole `.env`, as is. |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | The content of the service account's key file. |
+| `ANTHROPIC_API_KEY` | The key of [the judge](configuration.md#the-judge). Leave it out of `MONITOR_ENV`: a variable already in the environment wins over the `.env`, and a secret of its own is rotated without touching the rest. Unset: the judge stays off. |
 
-The workflow writes `MONITOR_ENV` to `.env` and passes the key through the
+The workflow writes `MONITOR_ENV` to `.env` and passes the keys through the
 environment, so nothing about the topics or the credentials is in the repository.
 `concurrency` keeps two runs from overlapping. The job's token can only read the
 repository (`permissions: contents: read`, nothing at the workflow level), the

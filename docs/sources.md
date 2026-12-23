@@ -146,7 +146,8 @@ end. What each one does, taken from the code:
   re-reading old posts.
 - **Reach:** the author's follower count, plus the verified flag.
 - **Engagement:** likes, retweets as reposts, quotes, replies and impressions as
-  views. X posts are read once, so their metrics are as of collection time.
+  views. X posts are read once, so their metrics are as of collection time. `extra`
+  says whether the post is a reply, which the judge is told.
 
 ## Normalized record
 

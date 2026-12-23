@@ -21,6 +21,7 @@ holds everything the monitor remembers.
 | Tab | Contents |
 | --- | --- |
 | one per topic (`SHEET_TAB`) | Row 1 the caption with the time of the last run and the count per source, row 2 the header, from row 3 one row per mention. Columns A:M are for the readers: when it was found and posted, source, author, handle (a link to the profile, or to the outlet's site), followers, likes, reposts, replies, views, score, text and URL. Column N is the mention's key (the link the source gave) and column O when it was sent to Slack, both hidden. |
+| one per topic (`SHEET_DROPPED_TAB`) | What [the judge](configuration.md#the-judge) left out: when it was found and posted, source, author, handle, text, URL, the key (hidden) and the reason. Created on the first drop. The monitor reads the keys so a dropped mention is not read again. |
 | `Overview` | A note for the readers (`notes()` in `overview.py`): what runs when, the topics and their terms, what each source searches and keeps, what each column means, the score and the rules. The facts come from the configuration; it is written every run. |
 | `Log` | One row per topic per run: when, how long, what the sources returned, what was new, refreshed and sent to Slack, and any error. The newest 3000 rows are kept. |
 | `State` | The X cursor per topic (`since_id` and the time of the last scan). Created only when X is on. |
