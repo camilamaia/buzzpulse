@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 from buzzpulse import sheets
 from buzzpulse.errors import SheetsError
-from buzzpulse.sheets import Sheets, _jwt, a1
+from buzzpulse.sheets import Sheets, _jwt, a1, decimal_comma
 
 
 @pytest.fixture(scope="module")
@@ -210,7 +210,36 @@ def test_tabs_are_read_once(sheet, api):
     api.return_value = PROPERTIES
     assert sheet.tabs() == {"Mentions": {"id": 7, "rows": 1000}}
     assert sheet.tabs() == {"Mentions": {"id": 7, "rows": 1000}}
-    api.assert_called_once_with("GET", "", {"fields": "sheets.properties(sheetId,title,gridProperties.rowCount)"})
+    api.assert_called_once_with("GET", "", {"fields": "properties.locale,sheets.properties(sheetId,title,gridProperties.rowCount)"})
+
+
+def test_formula_separators_follow_the_locale_of_the_spreadsheet(sheet, api):
+    api.return_value = {"properties": {"locale": "pt_BR"}, **PROPERTIES}
+    assert sheet.formula_separators() == (";", ",")
+    assert sheet.locale == "pt_BR"
+    api.assert_called_once()  # read with the tabs, once
+
+
+def test_formula_separators_default_to_en_us_when_the_locale_is_missing(sheet, api):
+    api.return_value = PROPERTIES
+    assert sheet.formula_separators() == (",", ".")
+
+
+@pytest.mark.parametrize(
+    ("locale", "comma"),
+    [
+        pytest.param("pt_BR", True, id="portuguese"),
+        pytest.param("de_DE", True, id="german"),
+        pytest.param("en_ZA", True, id="south-african-english-is-the-exception"),
+        pytest.param("en_US", False, id="us-english"),
+        pytest.param("es_MX", False, id="mexican-spanish-is-the-exception"),
+        pytest.param("de_CH", False, id="swiss-german-is-the-exception"),
+        pytest.param("ja_JP", False, id="japanese"),
+        pytest.param("", False, id="unset"),
+    ],
+)
+def test_decimal_comma(locale, comma):
+    assert decimal_comma(locale) is comma
 
 
 def test_ensure_tab_creates_a_missing_tab_and_forgets_the_cached_list(sheet, api, capsys):
@@ -242,6 +271,24 @@ def test_delete_rows_and_hide_columns_address_the_tab_by_its_id(sheet, api):
     assert api.call_args.kwargs["body"] == {"requests": [{"updateDimensionProperties": {
         "range": {"sheetId": 7, "dimension": "COLUMNS", "startIndex": 13, "endIndex": 15},
         "properties": {"hiddenByUser": True}, "fields": "hiddenByUser"}}]}
+
+
+def test_decorations_are_the_banding_ids_and_the_rule_count_of_the_tab(sheet, api):
+    api.side_effect = [PROPERTIES, {"sheets": [
+        {"properties": {"sheetId": 7}, "bandedRanges": [{"bandedRangeId": 11}, {"bandedRangeId": 12}], "conditionalFormats": [{"ranges": []}]},
+        {"properties": {"sheetId": 8}, "bandedRanges": [{"bandedRangeId": 13}]},
+    ]}]
+    assert sheet.decorations("Mentions") == ([11, 12], 1)
+    assert api.call_args.args[:2] == ("GET", "") and "bandedRanges.bandedRangeId" in api.call_args.args[2]["fields"]
+    api.side_effect = [{"sheets": [{"properties": {"sheetId": 8}}]}]
+    assert sheet.decorations("Mentions") == ([], 0)  # a tab the answer leaves out has nothing
+
+
+def test_batch_update_sends_the_requests_as_they_are_and_nothing_for_none(sheet, api):
+    sheet.batch_update([{"mergeCells": {}}])
+    api.assert_called_once_with("POST", ":batchUpdate", body={"requests": [{"mergeCells": {}}]})
+    sheet.batch_update([])
+    api.assert_called_once()
 
 
 def test_read_asks_for_the_unformatted_values_of_the_quoted_range(sheet, api):
