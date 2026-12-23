@@ -31,7 +31,15 @@ def blocks(updates: dict[int, list]) -> list[tuple[int, list[list]]]:
     return out
 
 
-def write_tab(sheet: Sheets, topic: Topic, has_header: bool, caption: str, updates: dict[int, list], new: list[dict], first_new: int) -> None:
+def write_tab(
+    sheet: Sheets,
+    topic: Topic,
+    has_header: bool,
+    caption: str,
+    updates: dict[int, list],
+    new: list[dict],
+    first_new: int,
+) -> None:
     """Write the run into the tab: the header when missing, the caption, the changed metrics and the new rows at the end, then the formulas."""
     if sheet.ensure_tab(topic.tab):
         style_tab(sheet, topic.tab, MENTIONS)
@@ -46,10 +54,26 @@ def write_tab(sheet: Sheets, topic: Topic, has_header: bool, caption: str, updat
         data.append((a1(topic.tab, f"A{first_new}:{LAST_COL}{last}"), [to_row(m) for m in new]))
     sheet.write_many(data)
     sep, dec = sheet.formula_separators()  # the spreadsheet's locale decides them
-    formulas = [(a1(topic.tab, "K3"), [[score_formula(sep, dec)]])]  # every run: the score column dies if K3 is cleared
+    formulas = [
+        (a1(topic.tab, "K3"), [[score_formula(sep, dec)]])
+    ]  # every run: the score column dies if K3 is cleared
     overview = sheet.tabs().get(tab_name("overview"))
     if overview:  # row 1, past the caption: the way to the note
-        formulas.append((a1(topic.tab, "L1"), [[f'=HYPERLINK("#gid={overview["id"]}"{sep}"How this tab is built: see {tab_name("overview")}")']]))
+        formulas.append(
+            (
+                a1(topic.tab, "L1"),
+                [
+                    [
+                        f'=HYPERLINK("#gid={overview["id"]}"{sep}"How this tab is built: see {tab_name("overview")}")'
+                    ]
+                ],
+            )
+        )
     if new:
-        formulas.append((a1(topic.tab, f"E{first_new}:E{first_new + len(new) - 1}"), [[handle_formula(m, sep)] for m in new]))
+        formulas.append(
+            (
+                a1(topic.tab, f"E{first_new}:E{first_new + len(new) - 1}"),
+                [[handle_formula(m, sep)] for m in new],
+            )
+        )
     sheet.write_many(formulas, formulas=True)

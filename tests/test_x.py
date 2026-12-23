@@ -19,7 +19,9 @@ def response(data: dict):
 
 
 def http_error(code: int, body: bytes = b"", headers: dict | None = None) -> urllib.error.HTTPError:
-    return urllib.error.HTTPError("https://api.x.com/2/x", code, "nope", headers or {}, io.BytesIO(body))  # type: ignore[arg-type]
+    return urllib.error.HTTPError(
+        "https://api.x.com/2/x", code, "nope", headers or {}, io.BytesIO(body)
+    )  # type: ignore[arg-type]
 
 
 @pytest.fixture
@@ -61,13 +63,18 @@ def test_get_sends_the_bearer_token(urlopen):
 
 def test_get_waits_out_the_rate_limit_until_its_reset(urlopen, sleeps, frozen_now, capsys):
     reset = str(int(frozen_now.timestamp()) + 30)
-    urlopen.side_effect = [http_error(429, headers={"x-rate-limit-reset": reset}), response({"ok": 1})]
+    urlopen.side_effect = [
+        http_error(429, headers={"x-rate-limit-reset": reset}),
+        response({"ok": 1}),
+    ]
     assert get("/tweets/search/recent", {}) == {"ok": 1}
     assert sleeps == [30]
     assert "rate limit, waiting 30s" in capsys.readouterr().err
 
 
-def test_get_waits_at_least_five_seconds_on_a_rate_limit_without_a_reset(urlopen, sleeps, frozen_now):
+def test_get_waits_at_least_five_seconds_on_a_rate_limit_without_a_reset(
+    urlopen, sleeps, frozen_now
+):
     urlopen.side_effect = [http_error(429), response({"ok": 1})]
     get("/tweets/search/recent", {})
     assert sleeps == [60]  # no header: the reset defaults to a minute from now
@@ -82,22 +89,45 @@ def test_get_retries_a_server_error_twice_then_gives_up(urlopen, sleeps):
 
 def test_get_does_not_retry_a_client_error(urlopen, sleeps):
     urlopen.side_effect = http_error(401, b'{"title":"Unauthorized"}')
-    with pytest.raises(FetchError, match='HTTP 401 at /tweets/search/recent: {"title":"Unauthorized"}'):
+    with pytest.raises(
+        FetchError, match='HTTP 401 at /tweets/search/recent: {"title":"Unauthorized"}'
+    ):
         get("/tweets/search/recent", {})
     assert sleeps == []
 
 
 def tweet(n: int, author: str = "u1") -> dict:
-    return {"id": str(n), "author_id": author, "created_at": "2026-12-22T11:00:00.000Z", "text": f"t{n}", "lang": "en",
-            "conversation_id": str(n), "public_metrics": {"like_count": 1, "retweet_count": 2, "quote_count": 3, "reply_count": 4, "impression_count": 5}}
+    return {
+        "id": str(n),
+        "author_id": author,
+        "created_at": "2026-12-22T11:00:00.000Z",
+        "text": f"t{n}",
+        "lang": "en",
+        "conversation_id": str(n),
+        "public_metrics": {
+            "like_count": 1,
+            "retweet_count": 2,
+            "quote_count": 3,
+            "reply_count": 4,
+            "impression_count": 5,
+        },
+    }
 
 
-USERS = [{"id": "u1", "username": "ann", "name": "Ann", "verified": True, "public_metrics": {"followers_count": 9}}]
+USERS = [
+    {
+        "id": "u1",
+        "username": "ann",
+        "name": "Ann",
+        "verified": True,
+        "public_metrics": {"followers_count": 9},
+    }
+]
 
 
 @pytest.fixture
 def api(monkeypatch) -> Mock:
-    """get replaced: the test sets side_effect with the pages, and reads the parameters sent."""
+    """Replace get with a mock: the test sets side_effect with the pages, and reads the parameters sent."""
     mock = Mock()
     monkeypatch.setattr(x, "get", mock)
     return mock
@@ -105,22 +135,47 @@ def api(monkeypatch) -> Mock:
 
 def test_scan_continues_from_the_since_id_and_pages_with_the_next_token(api, frozen_now):
     api.side_effect = [
-        {"data": [tweet(12)], "includes": {"users": USERS}, "meta": {"newest_id": "12", "next_token": "n1"}},
+        {
+            "data": [tweet(12)],
+            "includes": {"users": USERS},
+            "meta": {"newest_id": "12", "next_token": "n1"},
+        },
         {"data": [tweet(11, author="ghost"), tweet(12)], "meta": {"newest_id": "12"}},
     ]
     posts, newest = scan("acme -is:retweet", since_id="10")
     assert newest == "12"
     assert [p["id"] for p in posts] == ["12", "11"]  # a post seen on two pages counts once
     assert posts[0] == {
-        "id": "12", "url": "https://x.com/ann/status/12", "posted_at": "2026-12-22T11:00:00.000Z", "found_at": "2026-12-22T12:00:00+00:00",
-        "author": "Ann", "handle": "ann", "verified": True, "followers": 9, "text": "t12", "lang": "en",
-        "likes": 1, "reposts": 2, "quotes": 3, "replies": 4, "views": 5, "is_reply": False,
+        "id": "12",
+        "url": "https://x.com/ann/status/12",
+        "posted_at": "2026-12-22T11:00:00.000Z",
+        "found_at": "2026-12-22T12:00:00+00:00",
+        "author": "Ann",
+        "handle": "ann",
+        "verified": True,
+        "followers": 9,
+        "text": "t12",
+        "lang": "en",
+        "likes": 1,
+        "reposts": 2,
+        "quotes": 3,
+        "replies": 4,
+        "views": 5,
+        "is_reply": False,
     }
-    assert (posts[1]["url"], posts[1]["author"], posts[1]["followers"]) == ("https://x.com/i/status/11", None, None)
+    assert (posts[1]["url"], posts[1]["author"], posts[1]["followers"]) == (
+        "https://x.com/i/status/11",
+        None,
+        None,
+    )
     first, second = (call.args[1] for call in api.call_args_list)
-    assert (first["query"], first["since_id"], first["sort_order"]) == ("acme -is:retweet", "10", "recency")
+    assert (first["query"], first["since_id"], first["sort_order"]) == (
+        "acme -is:retweet",
+        "10",
+        "recency",
+    )
     assert "start_time" not in first
-    assert second["next_token"] == "n1"
+    assert second["next_token"] == "n1"  # noqa: S105 a pagination cursor, not a secret
 
 
 def test_scan_without_a_cursor_starts_at_the_start_time(api):
@@ -138,12 +193,24 @@ def test_scan_without_a_cursor_or_a_start_time_starts_ten_minutes_ago(api, froze
 
 
 def test_cmd_count_prints_the_posts_per_day_and_the_cost(api, topic, frozen_now, capsys):
-    api.return_value = {"data": [{"start": "2026-12-21T00:00:00.000Z", "tweet_count": 40}, {"start": "2026-12-22T00:00:00.000Z", "tweet_count": 60}]}
+    api.return_value = {
+        "data": [
+            {"start": "2026-12-21T00:00:00.000Z", "tweet_count": 40},
+            {"start": "2026-12-22T00:00:00.000Z", "tweet_count": 60},
+        ]
+    }
     cmd_count(type("Args", (), {"topic": topic})())
-    assert capsys.readouterr().out == "2026-12-21      40\n2026-12-22      60\ntotal          100   (~US$ 0.50 in posts, plus profiles)\n"
+    assert (
+        capsys.readouterr().out
+        == "2026-12-21      40\n2026-12-22      60\ntotal          100   (~US$ 0.50 in posts, plus profiles)\n"
+    )
     path, params = api.call_args.args
     assert path == "/tweets/counts/recent"
-    assert params == {"query": topic.x, "granularity": "day", "start_time": utc_iso(frozen_now - x.RECENT)}
+    assert params == {
+        "query": topic.x,
+        "granularity": "day",
+        "start_time": utc_iso(frozen_now - x.RECENT),
+    }
 
 
 def test_cmd_count_starts_at_the_topic_start_time(api, make_topic, frozen_now, capsys):
@@ -154,7 +221,7 @@ def test_cmd_count_starts_at_the_topic_start_time(api, make_topic, frozen_now, c
 
 @pytest.fixture
 def command(monkeypatch, tmp_path):
-    """The x command, run from an empty directory (no .env) with TERMS=acme; the arguments go in."""
+    """Run the x command from an empty directory (no .env) with TERMS=acme; the arguments go in."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("TERMS", "acme")
 

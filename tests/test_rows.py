@@ -5,13 +5,31 @@ from __future__ import annotations
 import pytest
 
 from buzzpulse.rows import (
-    FOLLOWERS, FOUND, HANDLE, HEADER, KEY, POSTED, SCORE, SENT, SOURCE, URL, VIEWS,
-    handle_formula, pad, profile_url, row_record, score, score_formula, to_row,
+    FOLLOWERS,
+    FOUND,
+    HANDLE,
+    HEADER,
+    KEY,
+    POSTED,
+    SCORE,
+    SENT,
+    SOURCE,
+    URL,
+    VIEWS,
+    handle_formula,
+    pad,
+    profile_url,
+    row_record,
+    score,
+    score_formula,
+    to_row,
 )
 
 
 def test_score_adds_the_followers_and_the_engagement(frozen_now, mention):
-    assert score(mention(posted_at="2026-12-22T12:00:00Z")) == 7.0  # 9999 followers: 6; 9 likes: 1; just posted: 0
+    assert (
+        score(mention(posted_at="2026-12-22T12:00:00Z")) == 7.0
+    )  # 9999 followers: 6; 9 likes: 1; just posted: 0
 
 
 def test_score_of_nothing_is_zero(frozen_now, mention):
@@ -41,10 +59,19 @@ def test_to_row_without_found_at_stamps_now(frozen_now, mention):
     ("source", "handle", "url"),
     [
         pytest.param("x", "@ann", "https://x.com/ann", id="x"),
-        pytest.param("bluesky", "@ann.bsky.social", "https://bsky.app/profile/ann.bsky.social", id="bluesky"),
-        pytest.param("hackernews", "ann", "https://news.ycombinator.com/user?id=ann", id="hackernews"),
+        pytest.param(
+            "bluesky", "@ann.bsky.social", "https://bsky.app/profile/ann.bsky.social", id="bluesky"
+        ),
+        pytest.param(
+            "hackernews", "ann", "https://news.ycombinator.com/user?id=ann", id="hackernews"
+        ),
         pytest.param("mastodon", "@ann@fosstodon.org", "https://fosstodon.org/@ann", id="mastodon"),
-        pytest.param("discourse", "ann@meta.discourse.org", "https://meta.discourse.org/u/ann", id="discourse"),
+        pytest.param(
+            "discourse",
+            "ann@meta.discourse.org",
+            "https://meta.discourse.org/u/ann",
+            id="discourse",
+        ),
         pytest.param("googlenews", "example.com", "https://example.com", id="news-outlet"),
         pytest.param("manual (linkedin)", "ann", "", id="manual-has-no-link"),
         pytest.param("x", "", "", id="no-handle"),
@@ -55,11 +82,17 @@ def test_profile_url(source, handle, url):
 
 
 def test_handle_formula_links_the_handle_and_escapes_quotes():
-    assert handle_formula({"source": "x", "handle": '@an"n'}) == '=HYPERLINK("https://x.com/an""n","@an""n")'
+    assert (
+        handle_formula({"source": "x", "handle": '@an"n'})
+        == '=HYPERLINK("https://x.com/an""n","@an""n")'
+    )
 
 
 def test_handle_formula_separates_the_arguments_as_the_spreadsheet_wants():
-    assert handle_formula({"source": "x", "handle": "@ann"}, ";") == '=HYPERLINK("https://x.com/ann";"@ann")'
+    assert (
+        handle_formula({"source": "x", "handle": "@ann"}, ";")
+        == '=HYPERLINK("https://x.com/ann";"@ann")'
+    )
 
 
 def test_score_formula_in_en_us_uses_commas_and_a_dot():
@@ -83,7 +116,12 @@ def test_handle_formula_is_the_plain_handle_without_a_link():
 def test_row_record_round_trip(mention):
     m = mention()
     rec = row_record(to_row(m))
-    assert (rec["url"], rec["author_followers"], rec["text"], rec["comments"]) == (m["url"], 9999, "hello", 0)
+    assert (rec["url"], rec["author_followers"], rec["text"], rec["comments"]) == (
+        m["url"],
+        9999,
+        "hello",
+        0,
+    )
 
 
 def test_pad_fills_to_the_header_width():

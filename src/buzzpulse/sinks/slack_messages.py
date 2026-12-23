@@ -20,9 +20,24 @@ from datetime import UTC, datetime
 from buzzpulse.collectors.googlenews import resolve_url
 
 __all__ = [
-    "DIGEST_SIZE", "EXCERPT", "EXCERPT_DIGEST", "FORMATS", "HIGHLIGHT_EMOJI", "MAX_CHARS", "SOURCE_BY_HOST", "SOURCE_EMOJI",
-    "SOURCE_LABELS", "TRIGGER_WEBHOOK",
-    "Formatter", "build_messages", "format_for", "highlighted", "normalize", "num", "safe_url", "source_of",
+    "DIGEST_SIZE",
+    "EXCERPT",
+    "EXCERPT_DIGEST",
+    "FORMATS",
+    "HIGHLIGHT_EMOJI",
+    "MAX_CHARS",
+    "SOURCE_BY_HOST",
+    "SOURCE_EMOJI",
+    "SOURCE_LABELS",
+    "TRIGGER_WEBHOOK",
+    "Formatter",
+    "build_messages",
+    "format_for",
+    "highlighted",
+    "normalize",
+    "num",
+    "safe_url",
+    "source_of",
 ]
 
 DIGEST_SIZE = 15  # items per grouped message, at most
@@ -173,18 +188,26 @@ class Formatter:
             f = int(f)
             label = f"{num(f)} followers"
             parts.append(self.bold(label) if f >= highlight else label)
-        for key, one, many in (("likes", "like", "likes"), ("reposts", "repost", "reposts"),
-                               ("replies", "reply", "replies"), ("views", "view", "views")):
+        for key, one, many in (
+            ("likes", "like", "likes"),
+            ("reposts", "repost", "reposts"),
+            ("replies", "reply", "replies"),
+            ("views", "view", "views"),
+        ):
             if it[key]:
                 parts.append(f"{num(it[key])} {one if int(it[key]) == 1 else many}")
         return " · ".join(parts)
 
     def who(self, it: dict) -> str:
-        """Author as a link to the post, with the name in parentheses when it differs from the handle."""
+        """Render the author as a link to the post, with the name in parentheses when it differs from the handle."""
         label = self.esc(it["handle"] or it["author"] or it["url"])
         if not self.plain:
             label = label.replace("|", "/")
-        name = f" ({self.esc(it['author'])})" if it["author"] and it["handle"] and it["author"] != it["handle"].lstrip("@") else ""
+        name = (
+            f" ({self.esc(it['author'])})"
+            if it["author"] and it["handle"] and it["author"] != it["handle"].lstrip("@")
+            else ""
+        )
         return f"{self.link(it['url'], label)}{name}"
 
     def plain_head(self, it: dict, highlight: int, label: str | None, source_name: bool) -> str:
@@ -214,9 +237,15 @@ class Formatter:
         quote = "" if self.plain else "> "
         return f"{head}\n{quote}{self.excerpt(it['text'], EXCERPT)}{self.bare_url(it['url'])}"
 
-    def digest(self, items: list[dict], highlight: int, when: str, part: tuple[int, int] | None = None,
-               label: str | None = None) -> str:
-        """Grouped message with several mentions, titled with the topic's `label` when given."""
+    def digest(
+        self,
+        items: list[dict],
+        highlight: int,
+        when: str,
+        part: tuple[int, int] | None = None,
+        label: str | None = None,
+    ) -> str:
+        """Build the grouped message with several mentions, titled with the topic's `label` when given."""
         title = f"{len(items)} new mention{'s' if len(items) != 1 else ''}"
         if label:
             title = f"{label}: {title}"
@@ -226,22 +255,34 @@ class Formatter:
             lines = [f"{title} · {when} UTC", ""]
             for it in items:
                 m = self.metrics(it, highlight)
-                lines.append("• " + self.plain_head(it, highlight, None, source_name=False) + (f" · {m}" if m else "")
-                             + f"\n   {self.excerpt(it['text'], EXCERPT_DIGEST)}\n   {safe_url(it['url'])}")
+                lines.append(
+                    "• "
+                    + self.plain_head(it, highlight, None, source_name=False)
+                    + (f" · {m}" if m else "")
+                    + f"\n   {self.excerpt(it['text'], EXCERPT_DIGEST)}\n   {safe_url(it['url'])}"
+                )
             return "\n".join(lines)
         lines = [f"{self.bold(title)} ({when} UTC)"]
         for it in items:
             m = self.metrics(it, highlight)
-            lines.append(f"• {self.bold(it['source'])} {self.who(it)}" + (f" · {m}" if m else "")
-                         + f"\n   {self.excerpt(it['text'], EXCERPT_DIGEST)}{self.bare_url(it['url'], '   ')}")
+            lines.append(
+                f"• {self.bold(it['source'])} {self.who(it)}"
+                + (f" · {m}" if m else "")
+                + f"\n   {self.excerpt(it['text'], EXCERPT_DIGEST)}{self.bare_url(it['url'], '   ')}"
+            )
         return "\n".join(lines)
 
-    def chunk(self, items: list[dict], highlight: int, when: str, label: str | None = None) -> list[list[dict]]:
+    def chunk(
+        self, items: list[dict], highlight: int, when: str, label: str | None = None
+    ) -> list[list[dict]]:
         """Split into digests of at most DIGEST_SIZE items and MAX_CHARS characters."""
         chunks: list[list[dict]] = []
         cur: list[dict] = []
         for it in items:
-            if cur and (len(cur) >= DIGEST_SIZE or len(self.digest(cur + [it], highlight, when, label=label)) > MAX_CHARS):
+            if cur and (
+                len(cur) >= DIGEST_SIZE
+                or len(self.digest(cur + [it], highlight, when, label=label)) > MAX_CHARS
+            ):
                 chunks.append(cur)
                 cur = []
             cur.append(it)
@@ -250,16 +291,22 @@ class Formatter:
         return chunks
 
 
-def build_messages(new: list[dict], highlight: int, fmt: str = "mrkdwn", label: str | None = None) -> list[tuple[str, bool, list[dict]]]:
+def build_messages(
+    new: list[dict], highlight: int, fmt: str = "mrkdwn", label: str | None = None
+) -> list[tuple[str, bool, list[dict]]]:
     """Messages (text, unfurl, mentions) to send in format `fmt`: standalone for accounts with `highlight` followers, the rest grouped.
 
     `label` (the topic's name) opens every message, for channels shared by topics.
     """
     f = Formatter(fmt)
-    new = sorted(new, key=lambda it: (int(it["followers"] or 0), int(it["likes"] or 0)), reverse=True)
+    new = sorted(
+        new, key=lambda it: (int(it["followers"] or 0), int(it["likes"] or 0)), reverse=True
+    )
     singles = [it for it in new if int(it["followers"] or 0) >= highlight]
     rest = [it for it in new if it not in singles]
-    messages: list[tuple[str, bool, list[dict]]] = [(f.single(it, highlight, label), True, [it]) for it in singles]
+    messages: list[tuple[str, bool, list[dict]]] = [
+        (f.single(it, highlight, label), True, [it]) for it in singles
+    ]
     when = datetime.now(UTC).strftime("%d/%m %H:%M")
     chunks = f.chunk(rest, highlight, when, label)
     for i, chunk in enumerate(chunks, 1):

@@ -24,6 +24,9 @@ dev = [
 security = [
     "bandit[sarif,toml]>=1.9",
 ]
+lint = [
+    "ruff>=0.17",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -47,6 +50,18 @@ exclude_also = ["if __name__ == .__main__.:"]
 # entity declarations before xml.etree sees the feed (see the Security section of the
 # README). Any other finding fails the workflow.
 skips = ["B310", "B314", "B405"]
+
+[tool.ruff]
+line-length = 100
+extend-exclude = [".claude"] # the skills quote code as it is
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "N", "B", "D", "UP", "BLE", "S"]
+# S310 and S314 are B310 and B314 above, off for the same reasons.
+ignore = ["D203", "D213", "E501", "S310", "S314"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "D1"] # assert is how pytest checks; a test says what it checks in its name
 
 [build-system]
 requires = ["uv_build>=0.12.3,<0.13.0"]

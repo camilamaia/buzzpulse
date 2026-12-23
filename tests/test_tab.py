@@ -26,7 +26,9 @@ def test_read_tab_without_the_tab_is_empty(topic, sheet):
 
 def test_read_tab_recognizes_the_header_and_pads_the_rows(topic, mention):
     row = to_row(mention())
-    sheet = FakeSheet(tabs=("Mentions",), rows=[header(), row[:5]])  # the spreadsheet drops the empty cells at the end
+    sheet = FakeSheet(
+        tabs=("Mentions",), rows=[header(), row[:5]]
+    )  # the spreadsheet drops the empty cells at the end
     assert read_tab(sheet, topic) == (True, [pad(row[:5])])
 
 
@@ -35,31 +37,80 @@ def test_read_tab_notices_a_missing_header(topic):
     assert read_tab(sheet, topic) == (False, [])
 
 
-def test_write_tab_creates_the_tab_with_its_look_and_writes_the_header(topic, sheet, mention, frozen_now):
-    write_tab(sheet, topic, has_header=False, caption="cap", updates={}, new=[mention()], first_new=FIRST_ROW)
+def test_write_tab_creates_the_tab_with_its_look_and_writes_the_header(
+    topic, sheet, mention, frozen_now
+):
+    write_tab(
+        sheet,
+        topic,
+        has_header=False,
+        caption="cap",
+        updates={},
+        new=[mention()],
+        first_new=FIRST_ROW,
+    )
     assert "Mentions" in sheet.tabs()
-    assert sheet.calls == [("batch_update", style_requests(sheet.tabs()["Mentions"]["id"], MENTIONS)), ("ensure_rows", "Mentions", 3)]
-    assert sheet.written == [("'Mentions'!A1", [["cap"]]), ("'Mentions'!A2:O2", [header()]), ("'Mentions'!A3:O3", [to_row(mention())])]
-    assert sheet.formulas == [("'Mentions'!K3", [[score_formula()]]), ("'Mentions'!E3:E3", [[handle_formula(mention())]])]
+    assert sheet.calls == [
+        ("batch_update", style_requests(sheet.tabs()["Mentions"]["id"], MENTIONS)),
+        ("ensure_rows", "Mentions", 3),
+    ]
+    assert sheet.written == [
+        ("'Mentions'!A1", [["cap"]]),
+        ("'Mentions'!A2:O2", [header()]),
+        ("'Mentions'!A3:O3", [to_row(mention())]),
+    ]
+    assert sheet.formulas == [
+        ("'Mentions'!K3", [[score_formula()]]),
+        ("'Mentions'!E3:E3", [[handle_formula(mention())]]),
+    ]
 
 
-def test_write_tab_writes_the_formulas_with_the_separators_of_the_spreadsheet(topic, mention, frozen_now):
+def test_write_tab_writes_the_formulas_with_the_separators_of_the_spreadsheet(
+    topic, mention, frozen_now
+):
     sheet = FakeSheet(tabs=("Mentions",), separators=(";", ","))
-    write_tab(sheet, topic, has_header=True, caption="cap", updates={}, new=[mention()], first_new=FIRST_ROW)
-    assert sheet.formulas == [("'Mentions'!K3", [[score_formula(";", ",")]]), ("'Mentions'!E3:E3", [[handle_formula(mention(), ";")]])]
+    write_tab(
+        sheet,
+        topic,
+        has_header=True,
+        caption="cap",
+        updates={},
+        new=[mention()],
+        first_new=FIRST_ROW,
+    )
+    assert sheet.formulas == [
+        ("'Mentions'!K3", [[score_formula(";", ",")]]),
+        ("'Mentions'!E3:E3", [[handle_formula(mention(), ";")]]),
+    ]
     assert ";" in sheet.formulas[0][1][0][0] and "1,5" in sheet.formulas[0][1][0][0]
 
 
-def test_write_tab_on_an_existing_tab_writes_the_caption_the_changed_metrics_and_the_score_formula(topic):
+def test_write_tab_on_an_existing_tab_writes_the_caption_the_changed_metrics_and_the_score_formula(
+    topic,
+):
     sheet = FakeSheet(tabs=("Mentions",))
-    write_tab(sheet, topic, has_header=True, caption="cap", updates={4: ["m4"], 5: ["m5"], 9: ["m9"]}, new=[], first_new=10)
+    write_tab(
+        sheet,
+        topic,
+        has_header=True,
+        caption="cap",
+        updates={4: ["m4"], 5: ["m5"], 9: ["m9"]},
+        new=[],
+        first_new=10,
+    )
     assert sheet.calls == []
-    assert sheet.written == [("'Mentions'!A1", [["cap"]]), ("'Mentions'!F4:L5", [["m4"], ["m5"]]), ("'Mentions'!F9:L9", [["m9"]])]
+    assert sheet.written == [
+        ("'Mentions'!A1", [["cap"]]),
+        ("'Mentions'!F4:L5", [["m4"], ["m5"]]),
+        ("'Mentions'!F9:L9", [["m9"]]),
+    ]
     assert sheet.formulas == [("'Mentions'!K3", [[score_formula()]])]
 
 
 def test_write_tab_links_row_1_to_the_overview_when_that_tab_exists(topic):
     sheet = FakeSheet(tabs=("Overview", "Mentions"), separators=(";", ","))
     write_tab(sheet, topic, has_header=True, caption="cap", updates={}, new=[], first_new=3)
-    assert sheet.formulas == [("'Mentions'!K3", [[score_formula(";", ",")]]),
-                              ("'Mentions'!L1", [['=HYPERLINK("#gid=0";"How this tab is built: see Overview")']])]
+    assert sheet.formulas == [
+        ("'Mentions'!K3", [[score_formula(";", ",")]]),
+        ("'Mentions'!L1", [['=HYPERLINK("#gid=0";"How this tab is built: see Overview")']]),
+    ]
