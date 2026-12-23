@@ -113,7 +113,7 @@ Commits carry no generated-with lines or AI co-author trailers.
 
 Please do not open a public issue for a vulnerability. Use GitHub's
 [private vulnerability reporting](https://github.com/camilamaia/buzzpulse/security/advisories/new)
-for the repository instead.
+for the repository instead. The full policy is in [SECURITY.md](SECURITY.md).
 
 ## License
 
