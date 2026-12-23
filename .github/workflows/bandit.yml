@@ -1,0 +1,47 @@
+# Bandit, the static analyzer of Python security issues, on the package: every push to
+# main, every pull request, and once a week to pick up new checks of a newer Bandit.
+# The version comes from uv.lock (the security group of pyproject.toml) and the checks
+# that are off, with the reason for each, are in [tool.bandit] there. A finding fails the
+# job, and the same scan as SARIF goes to the Security tab. The actions are pinned to
+# commits (Dependabot proposes the updates) and the job reads the repository, plus the
+# one permission the upload needs.
+name: Bandit
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  schedule:
+    - cron: "30 7 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: bandit-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write # upload the SARIF to the Security tab
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Scan the package
+        run: uv run --locked --only-group security bandit -c pyproject.toml -r src
+      - name: Write the report as SARIF
+        if: ${{ !cancelled() }}
+        run: uv run --locked --only-group security bandit -c pyproject.toml -r src -f sarif -o bandit.sarif --exit-zero
+      - name: Upload to the Security tab
+        if: ${{ !cancelled() }}
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: bandit.sarif
+          category: bandit
