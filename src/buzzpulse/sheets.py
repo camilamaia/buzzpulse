@@ -27,7 +27,7 @@ from cryptography.hazmat.primitives.asymmetric import padding
 
 from buzzpulse.errors import SheetsError
 
-__all__ = ["API", "SCOPE", "Sheets", "a1"]
+__all__ = ["API", "SCOPE", "Sheets", "a1", "decimal_comma"]
 
 API = "https://sheets.googleapis.com/v4/spreadsheets"
 SCOPE = "https://www.googleapis.com/auth/spreadsheets"
@@ -56,6 +56,25 @@ def _jwt(info: dict) -> str:
     return (signing_input + b"." + _b64(signature)).decode()
 
 
+# Languages whose number format writes the decimal with a comma (1,5), so formulas separate arguments with ";",
+# and the regions of those languages that write it with a dot instead (Mexico, Switzerland, ...).
+DECIMAL_COMMA_LANGUAGES = frozenset(
+    "pt de es fr it nl ru pl tr sv da fi nb nn no cs sk hu ro el id vi uk bg hr sl sr lt lv et ca be is mk sq".split()
+)
+DECIMAL_DOT_REGIONS = frozenset("es_MX es_US es_DO es_GT es_HN es_NI es_PA es_PR es_SV de_CH de_LI fr_CH it_CH".split())
+DECIMAL_COMMA_REGIONS = frozenset("en_ZA".split())
+
+
+def decimal_comma(locale: str) -> bool:
+    """Whether a Google Sheets locale (pt_BR, en_US, ...) writes 1,5 for one and a half."""
+    locale = (locale or "en_US").replace("-", "_")
+    if locale in DECIMAL_COMMA_REGIONS:
+        return True
+    if locale in DECIMAL_DOT_REGIONS:
+        return False
+    return locale.split("_")[0].lower() in DECIMAL_COMMA_LANGUAGES
+
+
 class Sheets:
     """One spreadsheet, written as a service account."""
 
@@ -66,6 +85,7 @@ class Sheets:
         self._token: str | None = None
         self._expires = 0.0
         self._tabs: dict[str, dict] | None = None  # title -> {"id": sheetId, "rows": rowCount}
+        self.locale = "en_US"  # the spreadsheet's locale, read with the tabs; decides the formula separators
 
     @classmethod
     def from_env(cls) -> Sheets | None:
@@ -141,12 +161,22 @@ class Sheets:
     def tabs(self) -> dict[str, dict]:
         """Tab title to its sheetId and row count, cached until a tab is created."""
         if self._tabs is None:
-            data = self.call("GET", "", {"fields": "sheets.properties(sheetId,title,gridProperties.rowCount)"})
+            data = self.call("GET", "", {"fields": "properties.locale,sheets.properties(sheetId,title,gridProperties.rowCount)"})
+            self.locale = data.get("properties", {}).get("locale") or self.locale
             self._tabs = {
                 s["properties"]["title"]: {"id": s["properties"]["sheetId"], "rows": s["properties"]["gridProperties"]["rowCount"]}
                 for s in data.get("sheets", [])
             }
         return self._tabs
+
+    def formula_separators(self) -> tuple[str, str]:
+        """The (argument, decimal) separators a formula needs in this spreadsheet: (";", ",") where the locale writes 1,5, else (",", ".").
+
+        Sheets parses a formula in the spreadsheet's locale, so =ROUND(1.5,0) is an
+        error in a pt_BR spreadsheet, which wants =ROUND(1,5;0).
+        """
+        self.tabs()  # fetches the locale
+        return (";", ",") if decimal_comma(self.locale) else (",", ".")
 
     def ensure_tab(self, title: str) -> bool:
         """Create the tab when it is missing. Return whether it was created."""

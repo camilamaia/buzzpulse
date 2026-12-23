@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 from buzzpulse import sheets
 from buzzpulse.errors import SheetsError
-from buzzpulse.sheets import Sheets, _jwt, a1
+from buzzpulse.sheets import Sheets, _jwt, a1, decimal_comma
 
 
 @pytest.fixture(scope="module")
@@ -210,7 +210,36 @@ def test_tabs_are_read_once(sheet, api):
     api.return_value = PROPERTIES
     assert sheet.tabs() == {"Mentions": {"id": 7, "rows": 1000}}
     assert sheet.tabs() == {"Mentions": {"id": 7, "rows": 1000}}
-    api.assert_called_once_with("GET", "", {"fields": "sheets.properties(sheetId,title,gridProperties.rowCount)"})
+    api.assert_called_once_with("GET", "", {"fields": "properties.locale,sheets.properties(sheetId,title,gridProperties.rowCount)"})
+
+
+def test_formula_separators_follow_the_locale_of_the_spreadsheet(sheet, api):
+    api.return_value = {"properties": {"locale": "pt_BR"}, **PROPERTIES}
+    assert sheet.formula_separators() == (";", ",")
+    assert sheet.locale == "pt_BR"
+    api.assert_called_once()  # read with the tabs, once
+
+
+def test_formula_separators_default_to_en_us_when_the_locale_is_missing(sheet, api):
+    api.return_value = PROPERTIES
+    assert sheet.formula_separators() == (",", ".")
+
+
+@pytest.mark.parametrize(
+    ("locale", "comma"),
+    [
+        pytest.param("pt_BR", True, id="portuguese"),
+        pytest.param("de_DE", True, id="german"),
+        pytest.param("en_ZA", True, id="south-african-english-is-the-exception"),
+        pytest.param("en_US", False, id="us-english"),
+        pytest.param("es_MX", False, id="mexican-spanish-is-the-exception"),
+        pytest.param("de_CH", False, id="swiss-german-is-the-exception"),
+        pytest.param("ja_JP", False, id="japanese"),
+        pytest.param("", False, id="unset"),
+    ],
+)
+def test_decimal_comma(locale, comma):
+    assert decimal_comma(locale) is comma
 
 
 def test_ensure_tab_creates_a_missing_tab_and_forgets_the_cached_list(sheet, api, capsys):

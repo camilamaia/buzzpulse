@@ -360,7 +360,9 @@ Rules of the data tabs, also in the note:
 
 Values reach the spreadsheet as `RAW`, so a post that starts with `=` is text, not a
 formula. The only formulas are the ones the monitor builds: the score in K3 and the
-profile link in the Handle column. The Google Sheets API allows 60 writes per minute
+profile link in the Handle column. They are written with the separators of the
+spreadsheet's locale (`;` and `1,5` in `pt_BR`, `,` and `1.5` in `en_US`), which the
+monitor reads from the spreadsheet's properties. The Google Sheets API allows 60 writes per minute
 per user; a run makes about six per topic.
 
 ## Running on GitHub Actions

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from buzzpulse.rows import KEY, LAST_COL, SCORE_ARRAY_FORMULA, SENT, handle_formula, header, pad, to_row
+from buzzpulse.rows import KEY, LAST_COL, SENT, handle_formula, header, pad, score_formula, to_row
 from buzzpulse.sheets import Sheets, a1
 from buzzpulse.topics import Topic
 
@@ -43,7 +43,8 @@ def write_tab(sheet: Sheets, topic: Topic, has_header: bool, caption: str, updat
         sheet.ensure_rows(topic.tab, last)
         data.append((a1(topic.tab, f"A{first_new}:{LAST_COL}{last}"), [to_row(m) for m in new]))
     sheet.write_many(data)
-    formulas = [(a1(topic.tab, "K3"), [[SCORE_ARRAY_FORMULA]])]  # every run: the score column dies if K3 is cleared
+    sep, dec = sheet.formula_separators()  # the spreadsheet's locale decides them
+    formulas = [(a1(topic.tab, "K3"), [[score_formula(sep, dec)]])]  # every run: the score column dies if K3 is cleared
     if new:
-        formulas.append((a1(topic.tab, f"E{first_new}:E{first_new + len(new) - 1}"), [[handle_formula(m)] for m in new]))
+        formulas.append((a1(topic.tab, f"E{first_new}:E{first_new + len(new) - 1}"), [[handle_formula(m, sep)] for m in new]))
     sheet.write_many(formulas, formulas=True)
