@@ -71,8 +71,8 @@ def test_notes_open_with_the_title_the_intro_and_the_notice_then_the_sections_af
     _, intro, notice, parts = sections([topic])
     rows = notes([topic])
     assert (
-        len(intro) < 400 and "copy the tab" in notice
-    )  # short enough to read without scrolling; do not edit the tabs
+        len(intro) < 400 and "from column P on" in notice
+    )  # short enough to read without scrolling; what is safe to do in the tabs
     assert [p[0] for p in parts] == [
         "Tabs",
         "Topics",
