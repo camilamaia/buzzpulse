@@ -62,6 +62,21 @@ def test_x_record_says_when_the_post_is_a_reply():
         }
     )
     assert rec["extra"]["reply"] is True
+    assert "reply_to" not in rec["extra"]  # the API did not give the post answered
+
+
+def test_x_record_keeps_the_post_a_reply_or_a_quote_answers():
+    answered = {"handle": "bob", "text": "which host?"}
+    rec = x_record(
+        {
+            "url": "u",
+            "posted_at": "2026-12-22T00:00:00.000Z",
+            "is_reply": True,
+            "reply_to": answered,
+            "quote_of": None,
+        }
+    )
+    assert rec["extra"] == {"found_at": None, "reply": True, "reply_to": answered}
 
 
 def test_excluded_matches_the_text(make_topic):

@@ -10,7 +10,7 @@ from unittest.mock import Mock
 import pytest
 
 from buzzpulse.collectors import x
-from buzzpulse.collectors.x import cmd_count, get, main, scan, token, utc_iso
+from buzzpulse.collectors.x import cmd_count, expand, get, main, referenced, scan, token, utc_iso
 from buzzpulse.errors import FetchError
 
 
@@ -162,6 +162,8 @@ def test_scan_continues_from_the_since_id_and_pages_with_the_next_token(api, fro
         "replies": 4,
         "views": 5,
         "is_reply": False,
+        "reply_to": None,
+        "quote_of": None,
     }
     assert (posts[1]["url"], posts[1]["author"], posts[1]["followers"]) == (
         "https://x.com/i/status/11",
@@ -175,7 +177,69 @@ def test_scan_continues_from_the_since_id_and_pages_with_the_next_token(api, fro
         "recency",
     )
     assert "start_time" not in first
+    assert first["expansions"] == "author_id,referenced_tweets.id,referenced_tweets.id.author_id"
+    assert "referenced_tweets" in first["tweet.fields"].split(",")
     assert second["next_token"] == "n1"  # noqa: S105 a pagination cursor, not a secret
+
+
+LINKS = {
+    "urls": [
+        {"url": "https://t.co/a", "expanded_url": "https://acme.io/pricing"},
+        {
+            "url": "https://t.co/b",
+            "expanded_url": "https://x.com/ann/status/12/photo/1",
+            "display_url": "pic.x.com/b",
+            "media_key": "3_1",
+        },
+        {"url": "https://t.co/c"},
+    ]
+}
+
+
+def test_expand_puts_the_links_back_and_names_the_media():
+    assert (
+        expand("see https://t.co/a https://t.co/b https://t.co/c", LINKS)
+        == "see https://acme.io/pricing pic.x.com/b https://t.co/c"
+    )
+    assert expand("plain", None) == "plain"
+    assert expand("plain", {"urls": None}) == "plain"
+
+
+def test_referenced_gives_the_post_answered_with_its_author_and_links():
+    t = {"referenced_tweets": [{"type": "replied_to", "id": "7"}, {"type": "quoted", "id": "8"}]}
+    tweets = {"7": {"author_id": "u2", "text": "which host? https://t.co/a", "entities": LINKS}}
+    users = {"u2": {"username": "bob"}}
+    assert referenced(t, "replied_to", tweets, users) == {
+        "handle": "bob",
+        "text": "which host? https://acme.io/pricing",
+    }
+    assert referenced(t, "quoted", tweets, users) is None  # not in includes: deleted or protected
+    assert referenced({}, "replied_to", tweets, users) is None
+    assert referenced(t, "replied_to", tweets, {}) == {
+        "handle": None,
+        "text": "which host? https://acme.io/pricing",
+    }
+
+
+def test_scan_expands_the_links_and_keeps_the_post_a_reply_answers(api, frozen_now):
+    t = tweet(12)
+    t["text"] = "@bob acme https://t.co/b"
+    t["entities"] = LINKS
+    t["conversation_id"] = "7"
+    t["referenced_tweets"] = [{"type": "replied_to", "id": "7"}]
+    api.return_value = {
+        "data": [t],
+        "includes": {
+            "users": [*USERS, {"id": "u2", "username": "bob", "name": "Bob"}],
+            "tweets": [{"id": "7", "author_id": "u2", "text": "which host do you use?"}],
+        },
+        "meta": {"newest_id": "12"},
+    }
+    (post,), _ = scan("acme", since_id="10")
+    assert post["text"] == "@bob acme pic.x.com/b"
+    assert post["is_reply"] is True
+    assert post["reply_to"] == {"handle": "bob", "text": "which host do you use?"}
+    assert post["quote_of"] is None
 
 
 def test_scan_without_a_cursor_starts_at_the_start_time(api):

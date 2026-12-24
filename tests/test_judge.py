@@ -81,6 +81,7 @@ def test_system_prompt_names_the_topic_and_the_terms(about):
     text = system_prompt(about)
     assert "The topic: Acme, the cloud provider. Not the Acme Corporation of the cartoons" in text
     assert "The search terms: acme" in text
+    assert "the post it answers follows it" in text
 
 
 def test_item_shows_number_source_author_and_text(mention):
@@ -96,8 +97,27 @@ def test_item_marks_a_reply_and_skips_a_repeated_author(mention):
     )
 
 
+def test_item_shows_the_post_a_reply_or_a_quote_answers(mention):
+    m = mention(
+        source="x",
+        handle="@ann",
+        author="ann",
+        text="acme",
+        extra={
+            "reply": True,
+            "reply_to": {"handle": "bob", "text": " which  host\ndo you use? "},
+            "quote_of": {"handle": None, "text": ""},
+        },
+    )
+    assert item(1, m) == (
+        "#1 · x · @ann · a reply\nacme\nin reply to @bob: which host do you use?\nquoting a post: (no text)"
+    )
+
+
 def test_item_cuts_a_long_text(mention):
     assert len(item(1, mention(text="x" * 5000)).splitlines()[1]) == judge.TEXT_LIMIT
+    answered = mention(extra={"reply_to": {"handle": "bob", "text": "y" * 5000}})
+    assert len(item(1, answered).splitlines()[2]) == len("in reply to @bob: ") + judge.TEXT_LIMIT
 
 
 def test_ask_sends_the_batch_and_reads_the_verdicts(about, mention, monkeypatch):

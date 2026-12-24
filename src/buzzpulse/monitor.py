@@ -85,7 +85,9 @@ def collectors_for(topic: Topic) -> dict[str, Collector]:
 
 
 def x_record(p: dict) -> dict:
-    """Turn a post from the X collector into a collector record."""
+    """Turn a post from the X collector into a collector record; `extra` carries the post a reply or a quote answers, for the judge."""
+    extra = {"found_at": p.get("found_at"), "reply": bool(p.get("is_reply"))}
+    extra.update({k: p[k] for k in ("reply_to", "quote_of") if p.get(k)})
     return {
         "source": "x",
         "url": p["url"],
@@ -98,7 +100,7 @@ def x_record(p: dict) -> dict:
         "reposts": (p.get("reposts") or 0) + (p.get("quotes") or 0),
         "comments": p.get("replies") or 0,
         "views": p.get("views"),
-        "extra": {"found_at": p.get("found_at"), "reply": bool(p.get("is_reply"))},
+        "extra": extra,
     }
 
 

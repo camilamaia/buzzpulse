@@ -126,9 +126,10 @@ end. What each one does, taken from the code:
 
 ## X (`buzzpulse.collectors.x`)
 
-- **Endpoint:** `/2/tweets/search/recent` on `api.x.com`, 100 per page, with
-  author expansion. Paid per post read, so it runs only with `X_BEARER_TOKEN` and
-  never in `--dry-run`.
+- **Endpoint:** `/2/tweets/search/recent` on `api.x.com`, 100 per page, with the
+  author expanded and, for a reply or a quote, the post it answers. Paid per post
+  read, the answered posts included, so it runs only with `X_BEARER_TOKEN` and never
+  in `--dry-run`.
 - **Query:** `X_QUERY`. The default joins the topic's terms with `OR`
   and excludes retweets: `("acme.io" OR acmeio) -is:retweet`. Write your own to add
   context words, handles or negative terms, as in
@@ -146,8 +147,12 @@ end. What each one does, taken from the code:
   re-reading old posts.
 - **Reach:** the author's follower count, plus the verified flag.
 - **Engagement:** likes, retweets as reposts, quotes, replies and impressions as
-  views. X posts are read once, so their metrics are as of collection time. `extra`
-  says whether the post is a reply, which the judge is told.
+  views. X posts are read once, so their metrics are as of collection time.
+- **Text:** the `t.co` links are replaced by where they go (`pic.x.com/…` for a
+  photo or video), so the tab, Slack and the judge see the real link: a post that is
+  only a link to an Article shows as `x.com/i/article/…`. `extra` says whether the
+  post is a reply and carries the post it answers or quotes (`reply_to`,
+  `quote_of`: the author's handle and the text), which the judge reads with it.
 
 ## Normalized record
 
