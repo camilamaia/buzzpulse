@@ -83,9 +83,9 @@ MENTIONS = TabStyle(
 )
 LOG = TabStyle(
     frozen=1,
-    widths=(150, 100, 70, 70, 60, 85, 70, 85, 360, 480),
+    widths=(150, 100, 70, 70, 60, 70, 85, 70, 85, 360, 480),
     dates=(0,),
-    numbers=(3, 4, 5, 6, 7),
+    numbers=(3, 4, 5, 6, 7, 8),
 )
 STATE = TabStyle(frozen=1, widths=(230, 230, 150), dates=(2,))
 DROPPED = TabStyle(
