@@ -70,6 +70,8 @@ src/buzzpulse/          the package, one concept per module
   rows.py               the columns of a tab, a mention as a row, the score
   merge.py              what a run changes in a tab: new rows, refreshed metrics, counts
   tab.py                reading and writing a topic's tab
+  judge.py              the model that reads each new mention and says whether it is about the topic
+  dropped.py            the dropped tab of a topic: what the judge left out, with the reason
   delivery.py           the Slack step: which rows go, and the record in column O
   overview.py           the readers' note in the overview tab
   style.py              the look of the tabs: frozen header, widths, banding, formats
@@ -93,3 +95,34 @@ sinks, and everything on the topics, the environment and the errors. Nothing edi
 `sys.path`, every module names its public interface in `__all__`, and the time zone and
 the message format are values passed around (`clock.Zone`, `slack_messages.Formatter`),
 not module globals.
+
+```mermaid
+flowchart TD
+    cli["cli.py<br/>the command"] --> monitor["monitor.py<br/>one run"]
+    monitor --> collectors["collectors/<br/>one module per source"]
+    monitor --> judge["judge.py"]
+    monitor --> merge["merge.py<br/>what changes in a tab"]
+    monitor --> tab["tab.py"]
+    monitor --> dropped["dropped.py"]
+    monitor --> delivery["delivery.py<br/>the Slack step"]
+    monitor --> runlog["runlog.py"]
+    monitor --> state["state.py"]
+    monitor --> overview["overview.py<br/>the readers' note"]
+    tab --> rows["rows.py<br/>the columns and the score"]
+    merge --> rows
+    delivery --> rows
+    delivery --> sinks["sinks/<br/>Slack and its messages"]
+    tab --> look["style.py<br/>the look of the tabs"]
+    dropped --> look
+    runlog --> look
+    state --> look
+    overview --> look
+    look --> sheets["sheets.py<br/>the Sheets API"]
+    tab --> sheets
+    delivery --> sheets
+    rows --> clock["clock.py<br/>the time zone"]
+```
+
+A module in the diagram only imports modules below it. `overview.py` also reads the
+collectors' settings (editions, markets, instances, forums) and the judge's model, to
+write them in the note.

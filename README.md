@@ -22,6 +22,36 @@ disk and runs anywhere, including a GitHub Actions workflow. Nothing about a top
 lives in the code, and the same checkout follows one topic or several, each with its
 own tab.
 
+```mermaid
+flowchart TB
+    subgraph sources ["Sources the monitor queries"]
+        direction LR
+        BS["Bluesky API"]
+        HN["Hacker News<br/>Algolia API"]
+        GN["Google News RSS"]
+        BN["Bing News RSS"]
+        MA["Mastodon<br/>hashtag timelines"]
+        DI["Discourse search"]
+        X["X API v2, paid"]
+    end
+    M["buzzpulse<br/>one run every few minutes"]
+    sources <-->|"the topic's terms, last 7 days;<br/>posts and articles back"| M
+    M -->|"every mention found"| E["EXCLUDE regex<br/>other things with the name"]
+    E -->|"new"| J["The judge<br/>a Claude model, with an Anthropic key"]
+    E -->|"already in the tab:<br/>metrics refreshed"| T
+    subgraph sheets ["Google Sheets"]
+        direction TB
+        T["the topic's tab<br/>one row per mention"]
+        D["the dropped tab<br/>with the reason"]
+        O["Log, State, Overview"]
+    end
+    J -->|"about the topic"| T
+    J -->|"not about it"| D
+    T -->|"rows not sent yet"| SL["Slack channel"]
+    T -.->|"what was seen, what was sent"| M
+    M -.-> O
+```
+
 ## What it produces
 
 A tab per topic, one row per mention, with the score shaded and the handle linked to
@@ -93,8 +123,9 @@ uv run buzzpulse             # keep running, every 5 minutes
   several, the Slack and spreadsheet settings.
 - [Running](docs/running.md): the command and its flags, what a run does, running one
   collector on its own, what goes to Slack.
-- [The spreadsheet](docs/spreadsheet.md): the service account setup, the tabs, the
-  rules for editing them by hand.
+- [The spreadsheet](docs/spreadsheet.md): the service account setup, each tab column
+  by column (mentions, dropped, Overview, Log, State), a mention's path through a run,
+  what is safe to edit by hand, how to rescue or block a mention.
 - [GitHub Actions](docs/github-actions.md): the scheduled workflow, its variables and secrets.
 - [Development](docs/development.md): the tests, the lint and format checks and the
   layout of the package.

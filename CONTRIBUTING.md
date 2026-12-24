@@ -54,7 +54,9 @@ The `.env` is in `.gitignore`; keep it, and any service account key, out of comm
 4. **The docs say what the code does.** A new variable goes in
    [docs/configuration.md](docs/configuration.md) and in `.env.example`; a change in
    what a collector searches or keeps goes in [docs/sources.md](docs/sources.md); a
-   new module goes in the layout in [docs/development.md](docs/development.md#layout).
+   change in a tab, a column or what a run writes goes in
+   [docs/spreadsheet.md](docs/spreadsheet.md); a new module goes in the layout in
+   [docs/development.md](docs/development.md#layout).
    The overview tab the monitor writes (`overview.py`) describes the sources and the
    columns too, so check it still tells the truth.
 
