@@ -92,7 +92,8 @@ ABOUT=Acme, the bare-metal cloud provider at acme.io, formerly Acme Hosting, own
 What the judge drops goes to the topic's dropped tab (`SHEET_DROPPED_TAB`, default
 `Dropped` or `<Name> dropped`) with the reason, and is not read again. Check that tab
 now and then: a real mention dropped by mistake is the cost to watch, so the judge is
-told to keep a mention when the text alone cannot tell. When a call fails, the
+told to keep a mention when the text alone cannot tell. An X reply or quote reaches it
+with the post it answers, so a one-word reply is read in its conversation. When a call fails, the
 mentions of that batch are kept and the error goes to the `Log` tab: the judge never
 hides a mention by being down.
 

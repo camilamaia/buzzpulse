@@ -110,7 +110,8 @@ def system_prompt(topic: Topic) -> str:
         "company or subsidiaries in connection with it, a reply to its account, a link to its site. "
         "An item is not about the topic when the words mean something else: another company, "
         "product or brand with the same name, the ordinary meaning of the word, a place, a person, "
-        "a model number.\n\n"
+        "a model number. When an item is a reply or a quote, the post it answers follows it: "
+        "judge the item by what it means in that conversation.\n\n"
         "When the text alone cannot tell and nothing in it points elsewhere, say it is about the "
         "topic: a wrong drop hides a real mention from the readers, a wrong keep costs them a few "
         "seconds. Give every item a verdict, with a reason of at most twelve words."
@@ -118,7 +119,7 @@ def system_prompt(topic: Topic) -> str:
 
 
 def item(n: int, m: dict) -> str:
-    """One mention as the judge reads it: its number, source, author and text."""
+    """One mention as the judge reads it: its number, source, author and text, then the post it replies to or quotes, when known."""
     extra = m.get("extra") or {}
     head = [f"#{n}", m.get("source") or "?"]
     handle, author = m.get("handle") or "", m.get("author") or ""
@@ -129,7 +130,14 @@ def item(n: int, m: dict) -> str:
     if extra.get("reply"):
         head.append("a reply")
     text = (m.get("text") or "").strip()[:TEXT_LIMIT]
-    return " · ".join(head) + "\n" + (text or "(no text)")
+    lines = [" · ".join(head), text or "(no text)"]
+    for key, label in (("reply_to", "in reply to"), ("quote_of", "quoting")):
+        ref = extra.get(key)
+        if ref:
+            who = f"@{ref['handle']}" if ref.get("handle") else "a post"
+            quoted = " ".join((ref.get("text") or "").split())[:TEXT_LIMIT]
+            lines.append(f"{label} {who}: {quoted or '(no text)'}")
+    return "\n".join(lines)
 
 
 def ask(cl: anthropic.Anthropic, topic: Topic, batch: list[dict]) -> dict[int, tuple[bool, str]]:

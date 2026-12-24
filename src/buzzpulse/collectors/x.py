@@ -25,7 +25,18 @@ from buzzpulse.collectors.http import TIMEOUT
 from buzzpulse.errors import FetchError
 from buzzpulse.topics import cli_topic
 
-__all__ = ["API", "RECENT", "cmd_count", "get", "main", "scan", "token", "utc_iso"]
+__all__ = [
+    "API",
+    "RECENT",
+    "cmd_count",
+    "expand",
+    "get",
+    "main",
+    "referenced",
+    "scan",
+    "token",
+    "utc_iso",
+]
 
 API = "https://api.x.com/2"
 RECENT = timedelta(days=7) - timedelta(
@@ -70,6 +81,29 @@ def utc_iso(dt: datetime) -> str:
     return dt.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def expand(text: str, entities: dict | None) -> str:
+    """Put the links back in a post's text: each t.co link replaced by where it goes, or by pic.x.com/… for a photo or video."""
+    for u in (entities or {}).get("urls") or []:
+        short = u.get("url")
+        long = u.get("display_url") if u.get("media_key") else u.get("expanded_url")
+        if short and long:
+            text = text.replace(short, long)
+    return text
+
+
+def referenced(t: dict, kind: str, tweets: dict, users: dict) -> dict | None:
+    """Find the post `t` answers, `kind` being replied_to or quoted: its author's handle and its text. None when there is none, or the API left it out (deleted, protected)."""
+    for ref in t.get("referenced_tweets") or []:
+        r = tweets.get(ref.get("id"))
+        if ref.get("type") == kind and r is not None:
+            u = users.get(r.get("author_id"), {})
+            return {
+                "handle": u.get("username"),
+                "text": expand(r.get("text", ""), r.get("entities")),
+            }
+    return None
+
+
 def scan(
     query: str, since_id: str | None, start_time: str | None = None
 ) -> tuple[list[dict], str | None]:
@@ -77,13 +111,14 @@ def scan(
 
     With a since_id it continues from there; without one it starts at `start_time`
     (within the last 7 days), else 10 minutes ago. The newest id is the next since_id;
-    None when nothing came.
+    None when nothing came. A reply or a quote comes with the post it answers
+    (`reply_to`, `quote_of`), which X counts as a post read too.
     """
     params = {
         "query": query,
         "max_results": 100,
-        "tweet.fields": "created_at,public_metrics,author_id,lang,conversation_id,entities",
-        "expansions": "author_id",
+        "tweet.fields": "created_at,public_metrics,author_id,lang,conversation_id,entities,referenced_tweets",
+        "expansions": "author_id,referenced_tweets.id,referenced_tweets.id.author_id",
         "user.fields": "username,name,public_metrics,verified,description",
         "sort_order": "recency",
     }
@@ -92,12 +127,14 @@ def scan(
     else:
         params["start_time"] = start_time or utc_iso(datetime.now(UTC) - timedelta(minutes=10))
 
-    new, users, newest = [], {}, None
+    new, users, tweets, newest = [], {}, {}, None
     seen: set[str] = set()
     while True:
         data = get("/tweets/search/recent", params)
         for u in data.get("includes", {}).get("users", []):
             users[u["id"]] = u
+        for r in data.get("includes", {}).get("tweets", []):
+            tweets[r["id"]] = r
         for t in data.get("data", []):
             if t["id"] in seen:
                 continue
@@ -113,7 +150,7 @@ def scan(
                     "handle": u.get("username"),
                     "verified": u.get("verified"),
                     "followers": u.get("public_metrics", {}).get("followers_count"),
-                    "text": t["text"],
+                    "text": expand(t["text"], t.get("entities")),
                     "lang": t.get("lang"),
                     "likes": t["public_metrics"].get("like_count"),
                     "reposts": t["public_metrics"].get("retweet_count"),
@@ -121,6 +158,8 @@ def scan(
                     "replies": t["public_metrics"].get("reply_count"),
                     "views": t["public_metrics"].get("impression_count"),
                     "is_reply": t.get("conversation_id") != t["id"],
+                    "reply_to": referenced(t, "replied_to", tweets, users),
+                    "quote_of": referenced(t, "quoted", tweets, users),
                 }
             )
         meta = data.get("meta", {})
