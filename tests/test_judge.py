@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from types import SimpleNamespace
 
 import anthropic
@@ -10,7 +11,18 @@ import httpx2 as httpx
 import pytest
 
 from buzzpulse import judge
-from buzzpulse.judge import BATCH, SCHEMA, Verdicts, ask, enabled, item, model, system_prompt
+from buzzpulse.judge import (
+    BATCH,
+    SCHEMA,
+    Verdicts,
+    ask,
+    enabled,
+    excerpt,
+    item,
+    model,
+    names,
+    system_prompt,
+)
 
 
 class FakeClient:
@@ -114,10 +126,80 @@ def test_item_shows_the_post_a_reply_or_a_quote_answers(mention):
     )
 
 
+def test_item_shows_the_article_the_post_is(mention):
+    m = mention(
+        source="x",
+        handle="@ann",
+        author="ann",
+        text="https://x.com/i/article/1",
+        extra={"article": {"title": " Down the\nhole ", "text": " Down,  down,\ndown. "}},
+    )
+    assert item(1, m) == (
+        "#1 · x · @ann\nhttps://x.com/i/article/1\nan Article titled 'Down the hole': Down, down, down."
+    )
+    untitled = mention(extra={"article": {"title": "", "text": ""}})
+    assert item(1, untitled).splitlines()[2] == "an Article: (no text)"
+
+
+def test_names_are_the_words_of_the_terms(make_topic):
+    topic = make_topic(TERMS='"acme.io",acmeio,"Acme Corp 2"')
+    assert names(topic).pattern == r"\b(?:acmeio|acme|corp)"
+    assert [m.group() for m in names(topic).finditer("ACME, acmeio and Acme-Corp; not pacme")] == [
+        "ACME",
+        "acmeio",
+        "Acme",
+        "Corp",
+    ]
+
+
+def test_excerpt_keeps_a_short_text_whole_and_squeezes_the_spaces():
+    assert excerpt("a  b\nc", re.compile("b")) == "a b c"
+    assert excerpt("x" * 50, None, limit=10) == "x" * 10
+
+
+def test_excerpt_shows_the_opening_and_the_passages_that_name_the_topic(monkeypatch):
+    monkeypatch.setattr(judge, "AROUND", 4)
+    text = "0123456789" * 4 + " acme here " + "z" * 30 + " and acme again " + "w" * 30
+    out = excerpt(text, re.compile("acme"), limit=40)
+    assert out == "01234567890123456789 … 789 acme her … and acme aga"
+    assert (
+        excerpt(text, re.compile("acme"), limit=20) == "0123456789 … 789 acme her"
+    )  # one passage fills it
+    assert excerpt(text, None, limit=20) == text[:20]  # no pattern: the opening only
+    assert excerpt(text, re.compile("nowhere"), limit=20) == text[:20]  # no match past the opening
+
+
+def test_excerpt_stops_at_the_limit(monkeypatch):
+    monkeypatch.setattr(judge, "AROUND", 2)
+    text = "head " + " acme" * 100
+    out = excerpt(text, re.compile("acme"), limit=20)
+    assert len(out) <= 20 + (2 * 2 + len("acme")) + 3 * out.count(
+        " … "
+    )  # over by one passage at most
+    assert out.count("acme") < 100
+
+
+def test_item_cuts_a_long_article_around_the_topic_name(mention, monkeypatch):
+    monkeypatch.setattr(judge, "TEXT_LIMIT", 52)
+    monkeypatch.setattr(judge, "AROUND", 6)
+    text = (
+        "An essay about many things, none of them this. "
+        + "x" * 100
+        + " reached the acme of its power and fell "
+        + "y" * 100
+    )
+    m = mention(extra={"article": {"title": "Void", "text": text}})
+    assert item(1, m, re.compile(r"\bacme")).splitlines()[2] == (
+        "an Article titled 'Void': An essay about many things … d the acme of it"
+    )
+
+
 def test_item_cuts_a_long_text(mention):
     assert len(item(1, mention(text="x" * 5000)).splitlines()[1]) == judge.TEXT_LIMIT
     answered = mention(extra={"reply_to": {"handle": "bob", "text": "y" * 5000}})
     assert len(item(1, answered).splitlines()[2]) == len("in reply to @bob: ") + judge.TEXT_LIMIT
+    art = mention(extra={"article": {"title": "t", "text": "z" * 5000}})
+    assert len(item(1, art).splitlines()[2]) == len("an Article titled 't': ") + judge.TEXT_LIMIT
 
 
 def test_ask_sends_the_batch_and_reads_the_verdicts(about, mention, monkeypatch):
@@ -125,8 +207,16 @@ def test_ask_sends_the_batch_and_reads_the_verdicts(about, mention, monkeypatch)
     client = FakeClient(
         [reply([{"n": 1, "about": True, "why": "it"}, {"n": 2, "about": False, "why": "cartoon"}])]
     )
-    verdicts = ask(client, about, [mention(text="acme cloud"), mention(text="acme anvil")])  # type: ignore[arg-type]
+    long = {"title": "t", "text": "o" * judge.TEXT_LIMIT + " an acme anvil " + "p" * 50}
+    verdicts = ask(
+        client,
+        about,
+        [mention(text="acme cloud"), mention(text="acme anvil", extra={"article": long})],
+    )  # type: ignore[arg-type]
     assert verdicts == {1: (True, "it"), 2: (False, "cartoon")}
+    assert (
+        " … " in client.requests[0]["messages"][0]["content"]
+    )  # the Article is cut around the topic's name
     (request,) = client.requests
     assert request["model"] == "claude-sonnet-5-6"
     assert request["fallbacks"] == "default"
@@ -136,12 +226,12 @@ def test_ask_sends_the_batch_and_reads_the_verdicts(about, mention, monkeypatch)
         "format": {"type": "json_schema", "schema": SCHEMA},
     }
     assert request["system"] == system_prompt(about)
-    assert request["messages"] == [
-        {
-            "role": "user",
-            "content": "#1 · bluesky · @ann.bsky.social (Ann)\nacme cloud\n\n#2 · bluesky · @ann.bsky.social (Ann)\nacme anvil",
-        }
-    ]
+    content = request["messages"][0]["content"]
+    assert request["messages"] == [{"role": "user", "content": content}]
+    assert content.startswith(
+        "#1 · bluesky · @ann.bsky.social (Ann)\nacme cloud\n\n#2 · bluesky · @ann.bsky.social (Ann)\nacme anvil\nan Article titled 't': "
+    )
+    assert content.endswith(" an acme anvil " + "p" * 50)
 
 
 def test_ask_ignores_verdicts_outside_the_batch(about, mention):

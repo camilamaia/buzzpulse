@@ -93,7 +93,10 @@ What the judge drops goes to the topic's dropped tab (`SHEET_DROPPED_TAB`, defau
 `Dropped` or `<Name> dropped`) with the reason, and is not read again. Check that tab
 now and then: a real mention dropped by mistake is the cost to watch, so the judge is
 told to keep a mention when the text alone cannot tell. An X reply or quote reaches it
-with the post it answers, so a one-word reply is read in its conversation. When a call fails, the
+with the post it answers, so a one-word reply is read in its conversation, and an X
+post that is a long-form Article reaches it with the Article's title and text, since
+the post itself is only the link: the opening, and the passages where the body names
+the topic, which is what the X search matched on. When a call fails, the
 mentions of that batch are kept and the error goes to the `Log` tab: the judge never
 hides a mention by being down.
 

@@ -10,7 +10,17 @@ from unittest.mock import Mock
 import pytest
 
 from buzzpulse.collectors import x
-from buzzpulse.collectors.x import cmd_count, expand, get, main, referenced, scan, token, utc_iso
+from buzzpulse.collectors.x import (
+    article,
+    cmd_count,
+    expand,
+    get,
+    main,
+    referenced,
+    scan,
+    token,
+    utc_iso,
+)
 from buzzpulse.errors import FetchError
 
 
@@ -164,6 +174,7 @@ def test_scan_continues_from_the_since_id_and_pages_with_the_next_token(api, fro
         "is_reply": False,
         "reply_to": None,
         "quote_of": None,
+        "article": None,
     }
     assert (posts[1]["url"], posts[1]["author"], posts[1]["followers"]) == (
         "https://x.com/i/status/11",
@@ -221,6 +232,26 @@ def test_referenced_gives_the_post_answered_with_its_author_and_links():
     }
 
 
+def test_article_gives_the_title_and_the_text_or_the_preview():
+    assert article({"article": {"title": " Hi ", "plain_text": " body ", "preview_text": "p"}}) == {
+        "title": "Hi",
+        "text": "body",
+    }
+    assert article({"article": {"preview_text": "p"}}) == {"title": "", "text": "p"}
+    assert article({"article": {}}) is None
+    assert article({}) is None
+
+
+def test_scan_asks_for_the_article_and_keeps_it(api, frozen_now):
+    t = tweet(12)
+    t["text"] = "https://t.co/a"
+    t["article"] = {"title": "Alice", "preview_text": "Down, down, down."}
+    api.return_value = {"data": [t], "includes": {"users": USERS}, "meta": {"newest_id": "12"}}
+    (post,), _ = scan("acme", since_id="10")
+    assert "article" in api.call_args.args[1]["tweet.fields"].split(",")
+    assert post["article"] == {"title": "Alice", "text": "Down, down, down."}
+
+
 def test_scan_expands_the_links_and_keeps_the_post_a_reply_answers(api, frozen_now):
     t = tweet(12)
     t["text"] = "@bob acme https://t.co/b"
@@ -240,6 +271,7 @@ def test_scan_expands_the_links_and_keeps_the_post_a_reply_answers(api, frozen_n
     assert post["is_reply"] is True
     assert post["reply_to"] == {"handle": "bob", "text": "which host do you use?"}
     assert post["quote_of"] is None
+    assert post["article"] is None
 
 
 def test_scan_without_a_cursor_starts_at_the_start_time(api):

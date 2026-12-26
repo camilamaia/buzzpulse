@@ -152,7 +152,8 @@ end. What each one does, taken from the code:
   photo or video), so the tab, Slack and the judge see the real link: a post that is
   only a link to an Article shows as `x.com/i/article/…`. `extra` says whether the
   post is a reply and carries the post it answers or quotes (`reply_to`,
-  `quote_of`: the author's handle and the text), which the judge reads with it.
+  `quote_of`: the author's handle and the text), and, when the post is an Article,
+  its title and text (`article`), which the judge reads with it.
 
 ## Normalized record
 
