@@ -27,7 +27,7 @@ from email.utils import parsedate_to_datetime
 from buzzpulse.collectors import cli
 from buzzpulse.collectors.http import TIMEOUT
 from buzzpulse.collectors.rss import fetch_items
-from buzzpulse.collectors.text import one_line
+from buzzpulse.collectors.text import one_line, visible
 from buzzpulse.env import env_list
 
 __all__ = [
@@ -71,7 +71,7 @@ def feed(query: str, hl: str, gl: str, ceid: str) -> list[ET.Element]:
 
 def normalize(item: ET.Element, edition: str, pattern: re.Pattern) -> dict:
     """Convert an RSS item into the collectors' normalized record."""
-    title = item.findtext("title") or ""
+    title = visible(item.findtext("title"))
     source = item.find("source")
     source_name = source.text if source is not None else ""
     source_url = source.get("url", "") if source is not None else ""

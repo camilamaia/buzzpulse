@@ -216,6 +216,13 @@ def test_expand_puts_the_links_back_and_names_the_media():
     assert expand("plain", {"urls": None}) == "plain"
 
 
+def test_expand_takes_out_the_invisible_characters():
+    assert (
+        expand("Deal Through acme.\u200bio dlvr.\u200bit/x", None)
+        == "Deal Through acme.io dlvr.it/x"
+    )
+
+
 def test_referenced_gives_the_post_answered_with_its_author_and_links():
     t = {"referenced_tweets": [{"type": "replied_to", "id": "7"}, {"type": "quoted", "id": "8"}]}
     tweets = {"7": {"author_id": "u2", "text": "which host? https://t.co/a", "entities": LINKS}}

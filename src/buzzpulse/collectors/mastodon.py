@@ -19,7 +19,7 @@ from datetime import datetime
 
 from buzzpulse.collectors import cli
 from buzzpulse.collectors.http import get_json
-from buzzpulse.collectors.text import one_line, strip_html
+from buzzpulse.collectors.text import one_line, strip_html, visible
 from buzzpulse.env import env_list
 from buzzpulse.errors import FetchError
 
@@ -83,7 +83,7 @@ def status_text(content: str) -> str:
     """Convert the status HTML into text, keeping paragraphs and line breaks."""
     s = re.sub(r"</p>\s*<p>", "\n\n", content or "")
     s = re.sub(r"<br\s*/?>", "\n", s)
-    return strip_html(s)
+    return visible(strip_html(s))
 
 
 def normalize(s: dict) -> dict:

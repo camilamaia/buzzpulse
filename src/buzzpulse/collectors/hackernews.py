@@ -17,7 +17,7 @@ from datetime import datetime
 
 from buzzpulse.collectors import cli
 from buzzpulse.collectors.http import get_json
-from buzzpulse.collectors.text import one_line, strip_html
+from buzzpulse.collectors.text import one_line, strip_html, visible
 from buzzpulse.errors import FetchError
 
 __all__ = ["API", "TABLE", "fetch", "get", "main", "normalize", "search"]
@@ -62,7 +62,7 @@ def normalize(h: dict, karma: dict[str, int]) -> dict:
         "author": h.get("author") or "",
         "handle": h.get("author") or "",
         "author_followers": karma.get(h.get("author"), 0),
-        "text": text[:600],
+        "text": visible(text)[:600],
         "posted_at": h.get("created_at"),
         "likes": h.get("points") or 0,
         "reposts": 0,

@@ -21,7 +21,7 @@ from datetime import datetime, timedelta
 
 from buzzpulse.collectors import cli
 from buzzpulse.collectors.http import get_json
-from buzzpulse.collectors.text import one_line, strip_html
+from buzzpulse.collectors.text import one_line, strip_html, visible
 from buzzpulse.env import env_list
 from buzzpulse.errors import FetchError
 from buzzpulse.topics import Topic
@@ -87,7 +87,7 @@ def normalize(r: dict) -> dict:
         "author": p.get("name") or p["username"],
         "handle": f"{p['username']}@{forum}",
         "author_followers": None,
-        "text": strip_html(p.get("blurb")),
+        "text": visible(strip_html(p.get("blurb"))),
         "posted_at": p["created_at"],
         "likes": p.get("like_count", 0),
         "reposts": 0,

@@ -19,7 +19,7 @@ from datetime import datetime
 
 from buzzpulse.collectors import cli
 from buzzpulse.collectors.http import get_json
-from buzzpulse.collectors.text import one_line
+from buzzpulse.collectors.text import one_line, visible
 from buzzpulse.errors import FetchError
 
 __all__ = [
@@ -121,7 +121,7 @@ def normalize(p: dict, followers: dict[str, int]) -> dict:
         "author": author.get("displayName") or author["handle"],
         "handle": f"@{author['handle']}",
         "author_followers": followers.get(author["did"], 0),
-        "text": record.get("text", ""),
+        "text": visible(record.get("text")),
         "posted_at": record.get("createdAt") or p.get("indexedAt"),
         "likes": p.get("likeCount", 0),
         "reposts": p.get("repostCount", 0) + p.get("quoteCount", 0),
@@ -132,7 +132,7 @@ def normalize(p: dict, followers: dict[str, int]) -> dict:
             "uri": p["uri"],
             "is_reply": "reply" in record,
             "langs": record.get("langs"),
-            "embed_text": embed_text(record),
+            "embed_text": visible(embed_text(record)),
         },
     }
 
