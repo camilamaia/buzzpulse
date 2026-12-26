@@ -22,6 +22,7 @@ import urllib.request
 from datetime import UTC, datetime, timedelta
 
 from buzzpulse.collectors.http import TIMEOUT
+from buzzpulse.collectors.text import visible
 from buzzpulse.errors import FetchError
 from buzzpulse.topics import cli_topic
 
@@ -83,13 +84,13 @@ def utc_iso(dt: datetime) -> str:
 
 
 def expand(text: str, entities: dict | None) -> str:
-    """Put the links back in a post's text: each t.co link replaced by where it goes, or by pic.x.com/… for a photo or video."""
+    """Put the links back in a post's text, each t.co link replaced by where it goes, or by pic.x.com/… for a photo or video, and take out the invisible characters."""
     for u in (entities or {}).get("urls") or []:
         short = u.get("url")
         long = u.get("display_url") if u.get("media_key") else u.get("expanded_url")
         if short and long:
             text = text.replace(short, long)
-    return text
+    return visible(text)
 
 
 def article(t: dict) -> dict | None:
@@ -102,8 +103,8 @@ def article(t: dict) -> dict | None:
     if not a:
         return None
     return {
-        "title": (a.get("title") or "").strip(),
-        "text": (a.get("plain_text") or a.get("preview_text") or "").strip(),
+        "title": visible(a.get("title")).strip(),
+        "text": visible(a.get("plain_text") or a.get("preview_text")).strip(),
     }
 
 

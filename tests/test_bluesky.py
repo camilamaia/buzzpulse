@@ -116,6 +116,15 @@ def test_normalize_maps_the_post_into_the_record():
     }
 
 
+def test_normalize_takes_the_invisible_characters_out_of_the_text_and_the_embed():
+    p = post(1)
+    p["record"]["text"] = "acme.\u200bio down"
+    p["record"]["embed"] = {"external": {"uri": "https://acme.\u200bio", "title": "card"}}
+    m = normalize(p, {})
+    assert m["text"] == "acme.io down"
+    assert m["extra"]["embed_text"] == "https://acme.io card"
+
+
 def test_normalize_falls_back_to_the_handle_and_the_index_time():
     p = post(1)
     p["author"].pop("displayName")

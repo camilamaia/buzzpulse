@@ -21,7 +21,7 @@ from buzzpulse.collectors import (
     rss,
 )
 from buzzpulse.collectors.rss import MAX_FEED_BYTES, fetch_items, parse_xml
-from buzzpulse.collectors.text import one_line, strip_html
+from buzzpulse.collectors.text import one_line, strip_html, visible
 from buzzpulse.errors import FetchError
 
 FEED = b"<rss><channel><item><title>a</title></item><item><title>b</title></item></channel></rss>"
@@ -87,6 +87,18 @@ def test_fetch_items_turns_a_network_failure_into_a_fetch_error(urlopen):
 
 def test_one_line_joins_lines_escapes_pipes_drops_controls_and_cuts():
     assert one_line("a\nb|c\x00d", 5) == "a b\\|"
+
+
+def test_visible_takes_out_the_characters_that_split_a_word():
+    assert visible("acme.\u200bio dlvr.\u200bit/x \u2060\ufeff\u00ad\u180e") == "acme.io dlvr.it/x "
+    assert visible(None) == ""
+
+
+def test_visible_keeps_the_joiners_of_emoji_and_scripts():
+    assert (
+        visible("\U0001f468\u200d\U0001f469 \u0645\u06cc\u200c\u062e")
+        == "\U0001f468\u200d\U0001f469 \u0645\u06cc\u200c\u062e"
+    )
 
 
 @pytest.mark.parametrize(

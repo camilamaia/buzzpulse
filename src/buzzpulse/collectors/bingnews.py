@@ -20,7 +20,7 @@ from email.utils import parsedate_to_datetime
 
 from buzzpulse.collectors import cli
 from buzzpulse.collectors.rss import fetch_items
-from buzzpulse.collectors.text import one_line
+from buzzpulse.collectors.text import one_line, visible
 from buzzpulse.env import env_list
 
 __all__ = [
@@ -67,7 +67,7 @@ def source_of(item: ET.Element) -> str:
 def normalize(item: ET.Element, mkt: str, pattern: re.Pattern) -> dict:
     """Convert an RSS item into the collectors' normalized record."""
     url = real_url(item.findtext("link") or "")
-    title = item.findtext("title") or ""
+    title = visible(item.findtext("title"))
     published = parsedate_to_datetime(item.findtext("pubDate")).astimezone(UTC)
     return {
         "source": "bingnews",
