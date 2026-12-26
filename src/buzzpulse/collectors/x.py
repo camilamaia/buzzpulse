@@ -28,6 +28,7 @@ from buzzpulse.topics import cli_topic
 __all__ = [
     "API",
     "RECENT",
+    "article",
     "cmd_count",
     "expand",
     "get",
@@ -91,6 +92,21 @@ def expand(text: str, entities: dict | None) -> str:
     return text
 
 
+def article(t: dict) -> dict | None:
+    """Give the long-form Article a post is, when it is one: its title and its text (the full text, else the preview). None otherwise.
+
+    X indexes the Article's body in the search, so such a post can match on words
+    that are not in its own text, which is only the link to the Article.
+    """
+    a = t.get("article")
+    if not a:
+        return None
+    return {
+        "title": (a.get("title") or "").strip(),
+        "text": (a.get("plain_text") or a.get("preview_text") or "").strip(),
+    }
+
+
 def referenced(t: dict, kind: str, tweets: dict, users: dict) -> dict | None:
     """Find the post `t` answers, `kind` being replied_to or quoted: its author's handle and its text. None when there is none, or the API left it out (deleted, protected)."""
     for ref in t.get("referenced_tweets") or []:
@@ -112,12 +128,13 @@ def scan(
     With a since_id it continues from there; without one it starts at `start_time`
     (within the last 7 days), else 10 minutes ago. The newest id is the next since_id;
     None when nothing came. A reply or a quote comes with the post it answers
-    (`reply_to`, `quote_of`), which X counts as a post read too.
+    (`reply_to`, `quote_of`), which X counts as a post read too. A post that is a
+    long-form Article comes with its title and text (`article`).
     """
     params = {
         "query": query,
         "max_results": 100,
-        "tweet.fields": "created_at,public_metrics,author_id,lang,conversation_id,entities,referenced_tweets",
+        "tweet.fields": "created_at,public_metrics,author_id,lang,conversation_id,entities,referenced_tweets,article",
         "expansions": "author_id,referenced_tweets.id,referenced_tweets.id.author_id",
         "user.fields": "username,name,public_metrics,verified,description",
         "sort_order": "recency",
@@ -160,6 +177,7 @@ def scan(
                     "is_reply": t.get("conversation_id") != t["id"],
                     "reply_to": referenced(t, "replied_to", tweets, users),
                     "quote_of": referenced(t, "quoted", tweets, users),
+                    "article": article(t),
                 }
             )
         meta = data.get("meta", {})

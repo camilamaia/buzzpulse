@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from dataclasses import dataclass, field
 
 import anthropic
@@ -34,9 +35,11 @@ __all__ = [
     "ask",
     "client",
     "enabled",
+    "excerpt",
     "item",
     "judge",
     "model",
+    "names",
     "system_prompt",
 ]
 
@@ -44,6 +47,7 @@ MODEL = "claude-opus-5-6"  # JUDGE_MODEL overrides it
 BATCH = 20  # mentions per call
 MAX_TOKENS = 8000  # thinking and the verdicts of one batch
 TEXT_LIMIT = 1500  # characters of a mention shown to the judge
+AROUND = 200  # characters kept on each side of the topic's name in a long Article
 SCHEMA = {
     "type": "object",
     "properties": {
@@ -118,8 +122,37 @@ def system_prompt(topic: Topic) -> str:
     )
 
 
-def item(n: int, m: dict) -> str:
-    """One mention as the judge reads it: its number, source, author and text, then the post it replies to or quotes, when known."""
+def names(topic: Topic) -> re.Pattern[str]:
+    """Build the regex of the words the topic's terms are made of (`acme.io`, `acmeio`: acme, acmeio), to find where a long text names the topic."""
+    found = {w.lower() for t in topic.terms for w in re.findall(r"[^\W\d_]{3,}", t)}
+    words = sorted(found, key=lambda w: (-len(w), w))  # the longest first, so acmeio wins over acme
+    return re.compile(r"\b(?:" + "|".join(map(re.escape, words)) + r")", re.I)
+
+
+def excerpt(text: str, pattern: re.Pattern[str] | None, limit: int | None = None) -> str:
+    """Cut a long text to about `limit` characters (TEXT_LIMIT): half of it the opening, then the passages around each place `pattern` matches, joined by an ellipsis, until the limit is reached.
+
+    An Article matched the search on its body, so the judge must see where the body
+    names the topic, which the opening alone may not reach. Without a pattern, or
+    when it matches nowhere past the opening, the opening is all there is.
+    """
+    limit = TEXT_LIMIT if limit is None else limit
+    text = " ".join(text.split())
+    if len(text) <= limit or pattern is None:
+        return text[:limit]
+    head = text[: limit // 2]
+    parts, end = [head], len(head)
+    for m in pattern.finditer(text, end):
+        if sum(map(len, parts)) >= limit:
+            break
+        start = max(end, m.start() - AROUND)
+        parts.append(text[start : m.end() + AROUND])
+        end = m.end() + AROUND
+    return " … ".join(parts) if len(parts) > 1 else text[:limit]
+
+
+def item(n: int, m: dict, pattern: re.Pattern[str] | None = None) -> str:
+    """One mention as the judge reads it: its number, source, author and text, then the Article it is (cut around where it names the topic, by `pattern`), and the post it replies to or quotes, when known."""
     extra = m.get("extra") or {}
     head = [f"#{n}", m.get("source") or "?"]
     handle, author = m.get("handle") or "", m.get("author") or ""
@@ -131,6 +164,15 @@ def item(n: int, m: dict) -> str:
         head.append("a reply")
     text = (m.get("text") or "").strip()[:TEXT_LIMIT]
     lines = [" · ".join(head), text or "(no text)"]
+    art = extra.get("article")
+    if art:
+        title = " ".join((art.get("title") or "").split())
+        body = excerpt(art.get("text") or "", pattern)
+        lines.append(
+            f"an Article titled {title!r}: {body or '(no text)'}"
+            if title
+            else f"an Article: {body or '(no text)'}"
+        )
     for key, label in (("reply_to", "in reply to"), ("quote_of", "quoting")):
         ref = extra.get(key)
         if ref:
@@ -142,6 +184,7 @@ def item(n: int, m: dict) -> str:
 
 def ask(cl: anthropic.Anthropic, topic: Topic, batch: list[dict]) -> dict[int, tuple[bool, str]]:
     """One call for a batch: the verdicts by item number (counted from 1). ValueError when the answer cannot be read."""
+    pattern = names(topic)
     response = cl.beta.messages.create(
         model=model(),
         max_tokens=MAX_TOKENS,
@@ -151,7 +194,7 @@ def ask(cl: anthropic.Anthropic, topic: Topic, batch: list[dict]) -> dict[int, t
         messages=[
             {
                 "role": "user",
-                "content": "\n\n".join(item(n, m) for n, m in enumerate(batch, 1)),
+                "content": "\n\n".join(item(n, m, pattern) for n, m in enumerate(batch, 1)),
             }
         ],
         output_config={

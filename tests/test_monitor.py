@@ -79,6 +79,14 @@ def test_x_record_keeps_the_post_a_reply_or_a_quote_answers():
     assert rec["extra"] == {"found_at": None, "reply": True, "reply_to": answered}
 
 
+def test_x_record_keeps_the_article_the_post_is():
+    art = {"title": "Alice", "text": "Down, down, down."}
+    rec = x_record(
+        {"url": "u", "posted_at": "2026-12-22T00:00:00.000Z", "article": art, "reply_to": None}
+    )
+    assert rec["extra"] == {"found_at": None, "reply": False, "article": art}
+
+
 def test_excluded_matches_the_text(make_topic):
     t = make_topic(EXCLUDE=r"acme\s+corp")
     assert excluded(t, {"text": "Acme Corp news"})
